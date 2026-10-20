@@ -1,0 +1,10 @@
+# Datos locales (incluye los datos originales y las capas procesadas)
+data/*
+!data/README.md
+
+# Entornos y cachés de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
