@@ -1,6 +1,25 @@
-# Datos locales (incluye los datos originales y las capas procesadas)
+# Mantener el esqueleto de carpetas, ignorar los datos y resultados locales
 data/*
 !data/README.md
+!data/raw/
+!data/bronze/
+!data/silver/
+!data/gold/
+
+data/raw/*
+!data/raw/ProperatiData/
+data/raw/ProperatiData/*
+!data/raw/ProperatiData/.gitkeep
+
+data/bronze/*
+!data/bronze/.gitkeep
+data/silver/*
+!data/silver/.gitkeep
+data/gold/*
+!data/gold/.gitkeep
+
+# Material de consignas conservado localmente, fuera de la estructura del equipo
+entregas/
 
 # Entornos y cachés de Python
 .venv/
