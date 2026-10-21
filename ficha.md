@@ -1,53 +1,66 @@
-# Ficha del equipo
+# Ficha del equipo · Entrega 0
 
-> Copien este archivo en su repositorio o pueden enviar una version por su canal de equipo. es una guia de partes fundamentales a analizar, pueden incorporar puntos extras que aporten valor. 
+> **Borrador inicial.** Resume lo que entendimos del pedido y lo observado al explorar algunas fuentes. Las hipótesis y decisiones todavía pendientes están marcadas como tales; no son conclusiones del análisis.
+
 ## 1. Equipo
 
-**Nombre del equipo:**
-**Situación:**
-**Área:**
+**Nombre del equipo:** Small-Table; **Situación:** 7 · Reclamos urgentes de inmobiliarias; **Área:** Cuentas y retención
 
 ## 2. El pedido, con nuestras palabras
 
-> En dos o tres oraciones: quién pide, qué necesita decidir y qué pasa hoy si no lo resolvemos.
+La responsable de Cuentas y Retención necesita que el equipo pueda identificar qué reclamos de inmobiliarias requieren atención antes del día siguiente, para organizar las llamadas de cada mañana. Hoy los reclamos se mezclan con muchos otros y pueden atenderse tarde. El área teme que algunas inmobiliarias se den de baja antes de recibir respuesta. Tenemos que comprobar con los datos qué señales sirven para priorizar, sin asumir que una demora causa una baja.
 
 ## 3. El problema de datos
 
-> Qué tipo de problema es (predecir un número, clasificar, agrupar, recomendar, pronosticar, unificar registros…), qué es una fila en ese problema y qué queremos estimar.
+**Primera formulación:** proponer una forma de priorizar reclamos y cuentas para ayudar al equipo a decidir a quién contactar primero. La propuesta debe considerar tanto la información del reclamo como la de la inmobiliaria y distinguir una señal de riesgo de una urgencia comprobada.
 
-**Unidad de análisis (una fila es…):**
-**Qué queremos estimar o encontrar:**
-**Cómo sabremos que funciona (métrica):**
-**Qué resultado le serviría a quien lo pidió:**
+**Unidad de análisis (una fila es…):** para explorar, un reclamo. Para la agenda diaria, probablemente haya que reunir varios reclamos y señales en una vista por inmobiliaria. Esta decisión queda pendiente de validar con el área.
+
+**Qué queremos estimar o encontrar:** qué características de los reclamos y de las cuentas aparecen asociadas con bajas posteriores, si la prioridad asignada por Soporte coincide con señales de urgencia y qué información ayudaría a ordenar una agenda diaria.
+
+**Cómo sabremos que funciona (métrica):** todavía no hay una definición confiable de “urgente” que permita medir aciertos. Como propuesta inicial, evaluar si las primeras cuentas de una agenda limitada (hasta 10 llamadas por ejecutivo y día, según el escenario) incluyen una proporción útil de bajas futuras o reclamos que el área confirme como urgentes. También registrar falsas alarmas y bajas no detectadas. Hay que acordar con el área el horizonte temporal, las etiquetas y el costo de cada error antes de fijar una métrica definitiva.
+
+**Qué resultado le serviría a quien lo pidió:** una propuesta inicial sería una agenda priorizada de hasta 10 cuentas por ejecutivo, con los reclamos vinculados, el motivo de prioridad y un resumen de la cuenta que permita preparar la llamada.
 
 ## 4. Alcance
 
-> Qué recorte del catálogo y de las demás fuentes vamos a usar, y por qué.
+Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, tal como indica la situación. Empezaremos por los reclamos y la información de las cuentas, porque son las fuentes más directas para investigar la priorización y la retención. La base contiene otras tablas y exploraremos si aportan señales útiles. No asumimos todavía que haya que incorporarlas todas. El catálogo público de avisos y fuentes externas quedan fuera del primer recorte, salvo que una pregunta concreta justifique incluirlos.
 
 ## 5. Fuentes
 
-> Una fila por fuente que creen que van a usar. Abran cada una antes de completar.
-
-| Fuente | Para qué la necesitamos | Cómo se lee | Problemas que ya vimos |
+| Fuente | Para qué la necesitamos | Cómo se lee / qué observamos | Problemas que ya vimos o falta revisar |
 | --- | --- | --- | --- |
-| | | | |
+| `data/raw/reclamos.csv` | Fuente principal para estudiar reclamos, su canal, categoría, texto, prioridad asignada y tiempos de resolución; vincularlos con cuentas mediante `id_inmobiliaria`. | CSV leído con pandas. Vimos 5.285 filas y estas columnas: `id_reclamo`, `id_inmobiliaria`, `fecha`, `canal`, `categoria`, `texto`, `prioridad_asignada`, `fecha_resolucion`. | La prioridad la asigna quien atiende y no equivale necesariamente a urgencia. El texto es libre. Falta revisar cobertura temporal, nulos, duplicados y consistencia de fechas. |
+| `data/raw/crm_properati.sqlite` · tabla `inmobiliarias` | Aportar contexto de las cuentas (plan, tarifa, altas y bajas) y permitir estudiar su relación con los reclamos. | Base SQLite. La tabla incluye `id_inmobiliaria`, `plan`, `tarifa_mensual_ars`, `fecha_alta` y `fecha_baja`, entre otros campos. Los 5.285 reclamos explorados tienen un `id_inmobiliaria` que coincide con una cuenta de esta tabla. | El contexto de la organización advierte que las tablas no tienen claves foráneas formales. Aunque el vínculo entre reclamos y cuentas coincide para los registros revisados, falta revisar tipos, fechas, duplicados y qué significa exactamente una baja en la exportación. |
+| `data/raw/consultas/` | Fuente auxiliar por evaluar: podría aportar contexto de actividad de las cuentas o del CRM, si resulta pertinente para las preguntas de retención. | Diez CSV mensuales de octubre de 2025 a julio de 2026. Tres archivos antiguos se leyeron como Windows-1252 y siete como UTF-8. | Los nombres de columnas cambian entre los archivos antiguos y los más recientes; el contexto indica que hubo un cambio de sistema en enero de 2026. Falta armonizar esquemas y confirmar si esta fuente agrega valor a la priorización. |
 
-**Fuente externa:**
-
-> Necesitamos datos extras o fuentes externas para lograr algunos puntos de analisis? Cuál, de dónde se obtiene (API, descarga, scraping) y con qué fuente del paquete se uniría.
+**Fuente externa:** por ahora no identificamos una fuente externa necesaria. Primero evaluaremos si las fuentes internas permiten responder el pedido.
 
 ## 6. Preguntas que todavía no sabemos responder
 
-> Dudas sobre los datos o sobre el pedido. Las que sean de todos, publíquenlas también como Issue en el repositorio de la cátedra.
+- ¿Qué significa operacionalmente que un reclamo “no puede esperar al día siguiente”? ¿Quién puede confirmar esa etiqueta y con qué evidencia?
+- ¿Qué resultado contará como una baja y qué horizonte después del reclamo se considerará para buscar señales?
+- ¿La agenda se arma por reclamo o por inmobiliaria? Si una cuenta tiene varios reclamos, ¿cómo se combinan?
+- ¿Cómo se reparte la capacidad real de llamadas entre ejecutivos? El escenario menciona diez buenas llamadas por ejecutivo y día.
+- ¿Qué información debe ver el ejecutivo para preparar una llamada y qué acciones puede ofrecer según las políticas de retención?
+- ¿Las fechas disponibles tienen suficiente detalle para medir el tiempo de resolución y ordenar eventos sin ambigüedad?
+- ¿Qué columnas o códigos cambiaron en `consultas/` con el cambio de sistema y conviene integrarlos?
 
 ## 7. Forma de trabajo
 
-**Ramas y revisión:**
-**Dónde y cómo se reúnen:**
-**Cómo se reparten las tareas:**
+**Ramas y revisión:** trabajaremos directamente sobre `master`. Crearemos una rama solo cuando una tarea lo requiera. Antes de integrar cambios hechos en una rama, los revisará al menos otro integrante.
+
+**Dónde y cómo se reúnen:** pendiente de acordar por el equipo.
+
+**Cómo se reparten las tareas:** pendiente de acordar. Una opción es repartir la revisión de fuentes y preguntas entre los cuatro integrantes y revisar en conjunto la definición del problema y la ficha.
 
 ## 8. Riesgos
 
 | Riesgo | Qué haríamos |
 | --- | --- |
-| | |
+| Confundir la prioridad que asignó Soporte con la urgencia real. | Tratarla como una señal más y acordar con el área una definición o evidencia independiente de urgencia. |
+| Afirmar que la demora causa las bajas solo porque aparece antes de ellas. | Formularlo como asociación y respetar el orden temporal; evitar conclusiones causales sin un diseño que las sustente. |
+| Tener información posterior al momento en que se habría generado la agenda. | Definir una fecha de corte por evaluación y excluir datos futuros para evitar filtración de información. |
+| Cambios de nombres, codificación o significado entre archivos mensuales. | Documentar el esquema por archivo, armonizarlo de forma explícita y conservar el origen de cada dato. |
+| Que reclamos y cuentas no se puedan vincular o haya valores inconsistentes. | Validar claves, duplicados y registros sin correspondencia antes de integrar fuentes. |
+| Definir una métrica sin conocer el costo de falsas alarmas y bajas no detectadas. | Validar con Cuentas y Retención cómo prioriza y qué errores son más costosos antes de elegir el criterio final. |
