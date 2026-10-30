@@ -29,4 +29,14 @@ Si Connect continúa deshabilitado después de instalarse, seleccionar `.venv` c
 
 Cada integrante usa su propio usuario y carpeta remota. El código se edita localmente: la sincronización no trae cambios del navegador ni publica en GitHub. Los datos y tablas permanecen en Databricks. Coordinar las ejecuciones que escriban sobre las mismas tablas.
 
+## Ejecutar Bronze · reclamos
+
+1. Esperar a que se sincronicen `src/` y `01_bronze.py` con Databricks.
+2. En **Run and Debug** de VS Code, seleccionar **Bronze: reclamos** y ejecutar. También se puede abrir `01_bronze.py` y usar **Run on Databricks → Run File as Workflow**.
+3. Revisar el resumen: `estado = OK` y los conteos de entrada y salida deben coincidir.
+
+La ejecución usa el catálogo actual. Para elegir otro, completar `parameters.catalogo` en `.vscode/launch.json` con su nombre exacto. El volumen y el esquema Bronze ya deben existir.
+
+Lee `/Volumes/<catalogo>/bronze/fuentes/reclamos.csv` y reemplaza únicamente la tabla `<catalogo>.bronze.reclamos`. Conserva los ocho campos como texto, incluidos vacíos y duplicados, y agrega fuente, archivo, fecha de ingesta y SHA-256 del original. Repetir la carga conserva los registros de negocio y renueva la fecha de auditoría. No modificar el original durante la ejecución.
+
 [Consigna de E1](https://github.com/CienciadeDatos2026/LabIntegrador/blob/main/entregas/E1-ingenieria-de-datos/README.md) · [Configuración de la extensión](https://docs.databricks.com/aws/en/dev-tools/vscode-ext/configure)
