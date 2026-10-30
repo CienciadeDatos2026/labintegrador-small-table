@@ -34,15 +34,15 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   ├── E4-text-to-sql-rag/
 │   └── E5-agentes/
 ├── src/                                    # Código reutilizable del proyecto
-│   ├── medallion/                          # Ingeniería de datos · Entrega 1
-│   │   ├── bronze/                        # Lectura y carga de fuentes originales
-│   │   │   ├── reclamos.py
-│   │   │   ├── inmobiliarias.py
-│   │   │   ├── consultas.py
-│   │   │   ├── integridad.py
-│   │   │   └── pipeline.py                # Coordina la carga de Bronze
-│   │   ├── silver/                        # Reservada para limpieza e integración
-│   │   └── gold/                          # Reservada para datos de análisis
+│   ├── medallion/                        # Ingeniería de datos · Entrega 1
+│   │   ├── bronze/                      # Lectura y carga de fuentes originales
+│   │   │   ├── reclamos.py              # Ingesta de reclamos.csv
+│   │   │   ├── inmobiliarias.py         # Ingesta de inmobiliarias desde SQLite
+│   │   │   ├── consultas.py             # Ingesta de consultas por período
+│   │   │   ├── integridad.py            # Conteos y comparación de recargas
+│   │   │   └── pipeline.py              # Coordina las cargas de Bronze
+│   │   ├── silver/                      # Reservada para limpieza e integración
+│   │   └── gold/                        # Reservada para datos de análisis
 │   ├── features/
 │   ├── models/
 │   ├── nlp/
@@ -55,7 +55,9 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 
 ## 🚀 Para empezar
 
-1. Descargá el paquete de datos de Properati.
-2. Colocalo en `data/raw/ProperatiData/`.
+1. Cloná el repositorio y abrilo en VS Code.
+2. Descargá el paquete de datos de Properati y colocá sus fuentes en `data/raw/ProperatiData/`. Esa carpeta no se sube a Git.
+3. Configurá la extensión de Databricks con el workspace del equipo y esperá que termine la sincronización.
+4. Para ejecutar la Entrega 1, abrí `notebooks/E1-ingenieria-datos/01_bronze.py` y elegí **Databricks → Run File as Workflow**.
 
-Las instrucciones de instalación y ejecución se completarán cuando definamos el entorno del proyecto.
+Los requisitos y pasos de conexión se detallan en la [guía de E1](notebooks/E1-ingenieria-datos/README.md).
