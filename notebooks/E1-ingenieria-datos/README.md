@@ -31,12 +31,18 @@ Cada integrante usa su propio usuario y carpeta remota. El código se edita loca
 
 ## Ejecutar Bronze · reclamos
 
-1. Esperar a que se sincronicen `src/` y `01_bronze.py` con Databricks.
-2. En **Run and Debug** de VS Code, seleccionar **Bronze: reclamos** y ejecutar. También se puede abrir `01_bronze.py` y usar **Run on Databricks → Run File as Workflow**.
+1. Esperar a que se sincronicen `src/` y `01_bronze_reclamos.py` con Databricks.
+2. En **Run and Debug** de VS Code, seleccionar **Bronze: reclamos** y ejecutar. También se puede abrir `01_bronze_reclamos.py` y usar **Run on Databricks → Run File as Workflow**.
 3. Revisar el resumen: `estado = OK` y los conteos de entrada y salida deben coincidir.
 
 La ejecución usa el catálogo actual. Para elegir otro, completar `parameters.catalogo` en `.vscode/launch.json` con su nombre exacto. El volumen y el esquema Bronze ya deben existir.
 
 Lee `/Volumes/<catalogo>/bronze/fuentes/reclamos.csv` y reemplaza únicamente la tabla `<catalogo>.bronze.reclamos`. Conserva los ocho campos como texto, incluidos vacíos y duplicados, y agrega fuente, archivo, fecha de ingesta y SHA-256 del original. Repetir la carga conserva los registros de negocio y renueva la fecha de auditoría. No modificar el original durante la ejecución.
+
+## Ejecutar Bronze · inmobiliarias
+
+Abrir `01_bronze_inmobiliarias.py`, esperar la sincronización y usar **Run on Databricks → Run File as Workflow**. También está disponible **Bronze: inmobiliarias** en Run and Debug.
+
+Extrae únicamente `inmobiliarias` desde `crm_properati.sqlite` y reemplaza `<catalogo>.bronze.inmobiliarias`, conservando sus nueve campos, tipos y nulos. Agrega metadatos de ingesta y tabla de origen. El resultado esperado es `OK` con 2.508 filas de entrada y salida; una segunda ejecución debe conservar ese conteo.
 
 [Consigna de E1](https://github.com/CienciadeDatos2026/LabIntegrador/blob/main/entregas/E1-ingenieria-de-datos/README.md) · [Configuración de la extensión](https://docs.databricks.com/aws/en/dev-tools/vscode-ext/configure)

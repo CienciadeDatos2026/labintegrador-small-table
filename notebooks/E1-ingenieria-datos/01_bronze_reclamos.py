@@ -12,15 +12,15 @@ import sys
 # Encontrar src tanto desde el notebook sincronizado como desde la raíz del repo.
 inicio = Path.cwd()
 for candidato in (inicio, *inicio.parents):
-    if (candidato / "src" / "ingestion" / "bronze.py").is_file():
+    if (candidato / "src" / "ingestion" / "bronze_reclamos.py").is_file():
         ruta_src = str(candidato / "src")
         if ruta_src not in sys.path:
             sys.path.insert(0, ruta_src)
         break
 else:
-    raise FileNotFoundError("No se encuentra src/ingestion/bronze.py. Revisá la sincronización del proyecto.")
+    raise FileNotFoundError("No se encuentra src/ingestion/bronze_reclamos.py. Revisá la sincronización del proyecto.")
 
-from ingestion.bronze import ingerir_reclamos
+from ingestion.bronze_reclamos import ingerir_reclamos
 
 # El Workflow puede enviar este parámetro; no requiere completar un widget a mano.
 dbutils.widgets.text("catalogo", "", "Catálogo de trabajo")
