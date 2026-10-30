@@ -5,6 +5,8 @@ import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .integridad import ultima_version, verificar_conteo
+
 
 COLUMNAS_RECLAMOS = (
     "id_reclamo", "id_inmobiliaria", "fecha", "canal", "categoria",
@@ -51,7 +53,7 @@ def inspeccionar_reclamos(ruta):
     return filas, huella.hexdigest()
 
 
-def ingerir_reclamos(spark, catalogo):
+def ingerir_reclamos(spark, catalogo, raiz_fuentes=None):
     """Reconstruye exclusivamente <catalogo>.bronze.reclamos desde el CSV original.
 
     Requiere los recursos creados en 00_preparar_entorno. Los datos de negocio
@@ -70,7 +72,7 @@ def ingerir_reclamos(spark, catalogo):
 
     catalogo_sql = "`" + catalogo.replace("`", "``") + "`"
     tabla = f"{catalogo_sql}.bronze.reclamos"
-    ruta = f"/Volumes/{catalogo}/bronze/fuentes/reclamos.csv"
+    ruta = str(Path(raiz_fuentes or f"/Volumes/{catalogo}/bronze/fuentes") / "reclamos.csv")
     filas_entrada, sha256 = inspeccionar_reclamos(ruta)
     fecha_ingesta = datetime.now(timezone.utc)
 
@@ -87,27 +89,20 @@ def ingerir_reclamos(spark, catalogo):
             nullValue="\u0000", emptyValue="",
         )
         .load(ruta)
-        .fillna("N/A")  # Conservar los campos vacíos del CSV como cadenas vacías.
+        .fillna("")  # CSV: conservar campos vacíos; no imputar N/A ni otros valores.
         .withColumn("_fuente", F.lit("reclamos.csv"))
         .withColumn("_archivo_origen", F.lit(ruta))
         .withColumn("_fecha_ingesta", F.lit(fecha_ingesta))
         .withColumn("_sha256_archivo", F.lit(sha256))
     )
-    filas_leidas = datos.count()
-    if filas_leidas != filas_entrada:
-        raise ValueError(
-            f"Conteos distintos: CSV={filas_entrada}, Spark={filas_leidas}. No se escribió la tabla."
-        )
+    verificar_conteo(filas_entrada, datos.count(), "CSV → Spark, reclamos; no se escribió la tabla")
 
-    # Snapshot completo del paquete estático: repetir no acumula registros.
+    # Recarga completa del paquete estático: repetir no acumula registros.
     # No se elimina la tabla previamente ni se habilita evolución automática del esquema.
     datos.write.format("delta").mode("overwrite").saveAsTable(tabla)
-    filas_salida = spark.table(tabla).count()
-    if filas_salida != filas_entrada:
-        raise RuntimeError(
-            f"La tabla ya fue escrita, pero el conteo final no coincide: "
-            f"CSV={filas_entrada}, Delta={filas_salida}. Revisar la ejecución."
-        )
+    version = ultima_version(spark, tabla)
+    filas_salida = spark.read.option("versionAsOf", version).table(tabla).count()
+    verificar_conteo(filas_entrada, filas_salida, "CSV → Delta, reclamos; la tabla ya fue escrita")
     return {
         "tabla": f"{catalogo}.bronze.reclamos",
         "archivo": ruta,
@@ -116,4 +111,5 @@ def ingerir_reclamos(spark, catalogo):
         "sha256_archivo": sha256,
         "fecha_ingesta_utc": fecha_ingesta.isoformat(),
         "estado": "OK",
+        "version_delta": version,
     }

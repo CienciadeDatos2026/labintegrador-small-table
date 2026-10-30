@@ -29,20 +29,29 @@ Si Connect continúa deshabilitado después de instalarse, seleccionar `.venv` c
 
 Cada integrante usa su propio usuario y carpeta remota. El código se edita localmente: la sincronización no trae cambios del navegador ni publica en GitHub. Los datos y tablas permanecen en Databricks. Coordinar las ejecuciones que escriban sobre las mismas tablas.
 
-## Ejecutar Bronze · reclamos
+## Ejecutar Bronze
 
-1. Esperar a que se sincronicen `src/` y `01_bronze_reclamos.py` con Databricks.
-2. En **Run and Debug** de VS Code, seleccionar **Bronze: reclamos** y ejecutar. También se puede abrir `01_bronze_reclamos.py` y usar **Run on Databricks → Run File as Workflow**.
-3. Revisar el resumen: `estado = OK` y los conteos de entrada y salida deben coincidir.
+Abrir `01_bronze.py`, esperar la sincronización y usar **Databricks → Run File as Workflow**. Por defecto ejecuta las tres fuentes en el catálogo actual. El notebook llama a `src/medallion/bronze/pipeline.py`, que coordina los módulos por fuente y sus controles. Los módulos de `src/` no se ejecutan por separado.
 
-La ejecución usa el catálogo actual. Para elegir otro, completar `parameters.catalogo` en `.vscode/launch.json` con su nombre exacto. El volumen y el esquema Bronze ya deben existir.
+En **Run and Debug** también se puede elegir **Bronze: todas**, una fuente individual o **Bronze: comprobar recarga**. Esta última ejecuta cada fuente dos veces y compara exactamente sus registros de negocio.
 
-Lee `/Volumes/<catalogo>/bronze/fuentes/reclamos.csv` y reemplaza únicamente la tabla `<catalogo>.bronze.reclamos`. Conserva los ocho campos como texto, incluidos vacíos y duplicados, y agrega fuente, archivo, fecha de ingesta y SHA-256 del original. Repetir la carga conserva los registros de negocio y renueva la fecha de auditoría. No modificar el original durante la ejecución.
+| Parámetro | Valores |
+| --- | --- |
+| catalogo | Nombre exacto, vacío usa el catálogo actual. |
+| fuente | todas, reclamos, inmobiliarias o consultas. |
+| verificar_idempotencia | no (carga normal) o si (doble carga y comparación). |
 
-## Ejecutar Bronze · inmobiliarias
+Los parámetros se configuran en `.vscode/launch.json`. El resumen debe indicar `estado=OK` y conteos de entrada/salida iguales. En la comprobación de recarga también debe indicar `idempotencia=OK`.
 
-Abrir `01_bronze_inmobiliarias.py`, esperar la sincronización y usar **Run on Databricks → Run File as Workflow**. También está disponible **Bronze: inmobiliarias** en Run and Debug.
+| Tabla en Bronze | Registros del paquete |
+| --- | ---: |
+| reclamos | 5.285 |
+| inmobiliarias | 2.508 |
+| consultas_oct_dic_2025 | 153.198 |
+| consultas_ene_jul_2026 | 785.525 |
 
-Extrae únicamente `inmobiliarias` desde `crm_properati.sqlite` y reemplaza `<catalogo>.bronze.inmobiliarias`, conservando sus nueve campos, tipos y nulos. Agrega metadatos de ingesta y tabla de origen. El resultado esperado es `OK` con 2.508 filas de entrada y salida; una segunda ejecución debe conservar ese conteo.
+Se conservan los campos de negocio y duplicados. Se lee directamente de `/Volumes/<catalogo>/bronze/fuentes/` y cada carga reconstruye solo las tablas de su selección. No editar originales ni ejecutar escritores simultáneos sobre las mismas tablas.
+
+[Decisiones](../../decisiones.md) · [Diccionario](../../docs/diccionario_bronce.md) · [Linaje](../../docs/linaje_bronze.md) · [Recuperación y controles](../../docs/operacion_bronze.md)
 
 [Consigna de E1](https://github.com/CienciadeDatos2026/LabIntegrador/blob/main/entregas/E1-ingenieria-de-datos/README.md) · [Configuración de la extensión](https://docs.databricks.com/aws/en/dev-tools/vscode-ext/configure)

@@ -1,10 +1,10 @@
 # Ficha del equipo · Entrega 0
 
-> **Borrador inicial.** Resume lo que entendimos del pedido y lo observado al explorar algunas fuentes. Las hipótesis y decisiones todavía pendientes están marcadas como tales; no son conclusiones del análisis.
+> **Borrador inicial.** Resume lo que entendimos del pedido y lo observado al explorar algunas fuentes. Las hipótesis y decisiones todavía pendientes están marcadas como tales, no son conclusiones del análisis.
 
 ## 1. Equipo
 
-**Nombre del equipo:** Small-Table; **Situación:** 7 · Reclamos urgentes de inmobiliarias; **Área:** Cuentas y retención
+**Nombre del equipo:** Small-Table, **Situación:** 7 · Reclamos urgentes de inmobiliarias, **Área:** Cuentas y retención
 
 ## 2. El pedido, con nuestras palabras
 
@@ -30,9 +30,9 @@ Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, t
 
 | Fuente | Para qué la necesitamos | Cómo se lee / qué observamos | Problemas que ya vimos o falta revisar |
 | --- | --- | --- | --- |
-| `data/raw/reclamos.csv` | Fuente principal para estudiar reclamos, su canal, categoría, texto, prioridad asignada y tiempos de resolución; vincularlos con cuentas mediante `id_inmobiliaria`. | CSV leído con pandas. Vimos 5.285 filas y estas columnas: `id_reclamo`, `id_inmobiliaria`, `fecha`, `canal`, `categoria`, `texto`, `prioridad_asignada`, `fecha_resolucion`. | La prioridad la asigna quien atiende y no equivale necesariamente a urgencia. El texto es libre. Falta revisar cobertura temporal, nulos, duplicados y consistencia de fechas. |
+| `data/raw/reclamos.csv` | Fuente principal para estudiar reclamos, su canal, categoría, texto, prioridad asignada y tiempos de resolución, vincularlos con cuentas mediante `id_inmobiliaria`. | CSV leído con pandas. Vimos 5.285 filas y estas columnas: `id_reclamo`, `id_inmobiliaria`, `fecha`, `canal`, `categoria`, `texto`, `prioridad_asignada`, `fecha_resolucion`. | La prioridad la asigna quien atiende y no equivale necesariamente a urgencia. El texto es libre. Falta revisar cobertura temporal, nulos, duplicados y consistencia de fechas. |
 | `data/raw/crm_properati.sqlite` · tabla `inmobiliarias` | Aportar contexto de las cuentas (plan, tarifa, altas y bajas) y permitir estudiar su relación con los reclamos. | Base SQLite. La tabla incluye `id_inmobiliaria`, `plan`, `tarifa_mensual_ars`, `fecha_alta` y `fecha_baja`, entre otros campos. Los 5.285 reclamos explorados tienen un `id_inmobiliaria` que coincide con una cuenta de esta tabla. | El contexto de la organización advierte que las tablas no tienen claves foráneas formales. Aunque el vínculo entre reclamos y cuentas coincide para los registros revisados, falta revisar tipos, fechas, duplicados y qué significa exactamente una baja en la exportación. |
-| `data/raw/consultas/` | Fuente auxiliar por evaluar: podría aportar contexto de actividad de las cuentas o del CRM, si resulta pertinente para las preguntas de retención. | Diez CSV mensuales de octubre de 2025 a julio de 2026. Tres archivos antiguos se leyeron como Windows-1252 y siete como UTF-8. | Los nombres de columnas cambian entre los archivos antiguos y los más recientes; el contexto indica que hubo un cambio de sistema en enero de 2026. Falta armonizar esquemas y confirmar si esta fuente agrega valor a la priorización. |
+| `data/raw/consultas/` | Fuente auxiliar por evaluar: podría aportar contexto de actividad de las cuentas o del CRM, si resulta pertinente para las preguntas de retención. | Diez CSV mensuales de octubre de 2025 a julio de 2026. Tres archivos antiguos se leyeron como Windows-1252 y siete como UTF-8. | Los nombres de columnas cambian entre los archivos antiguos y los más recientes, el contexto indica que hubo un cambio de sistema en enero de 2026. Falta armonizar esquemas y confirmar si esta fuente agrega valor a la priorización. |
 
 **Fuente externa:** por ahora no identificamos una fuente externa necesaria. Primero evaluaremos si las fuentes internas permiten responder el pedido.
 
@@ -59,7 +59,7 @@ Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, t
 | Riesgo | Qué haríamos |
 | --- | --- |
 | Confundir la prioridad que asignó Soporte con la urgencia real. | Tratarla como una señal más y acordar con el área una definición o evidencia independiente de urgencia. |
-| Afirmar que la demora causa las bajas solo porque aparece antes de ellas. | Formularlo como asociación y respetar el orden temporal; evitar conclusiones causales sin un diseño que las sustente. |
+| Afirmar que la demora causa las bajas solo porque aparece antes de ellas. | Formularlo como asociación y respetar el orden temporal, evitar conclusiones causales sin un diseño que las sustente. |
 | Tener información posterior al momento en que se habría generado la agenda. | Definir una fecha de corte por evaluación y excluir datos futuros para evitar filtración de información. |
 | Cambios de nombres, codificación o significado entre archivos mensuales. | Documentar el esquema por archivo, armonizarlo de forma explícita y conservar el origen de cada dato. |
 | Que reclamos y cuentas no se puedan vincular o haya valores inconsistentes. | Validar claves, duplicados y registros sin correspondencia antes de integrar fuentes. |

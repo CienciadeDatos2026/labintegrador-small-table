@@ -1,4 +1,4 @@
-"""Extracción de inmobiliarias del snapshot SQLite a Bronze."""
+"""Extracción de inmobiliarias de la exportación SQLite a Bronze."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import sqlite3
 import tempfile
+
+from .integridad import ultima_version, verificar_conteo
 
 
 ESQUEMA_INMOBILIARIAS = (
@@ -58,7 +60,7 @@ def leer_inmobiliarias(ruta, directorio_temporal=None):
     return registros, huella.hexdigest()
 
 
-def ingerir_inmobiliarias(spark, catalogo):
+def ingerir_inmobiliarias(spark, catalogo, raiz_fuentes=None):
     """Reconstruir exclusivamente <catalogo>.bronze.inmobiliarias en Delta."""
     from pyspark.sql import functions as F
     from pyspark.sql.types import LongType, StringType, StructField, StructType
@@ -73,7 +75,7 @@ def ingerir_inmobiliarias(spark, catalogo):
 
     catalogo_sql = "`" + catalogo.replace("`", "``") + "`"
     tabla = f"{catalogo_sql}.bronze.inmobiliarias"
-    ruta = f"/Volumes/{catalogo}/bronze/fuentes/crm_properati.sqlite"
+    ruta = str(Path(raiz_fuentes or f"/Volumes/{catalogo}/bronze/fuentes") / "crm_properati.sqlite")
     registros, sha256 = leer_inmobiliarias(ruta)
     filas_entrada = len(registros)
     fecha_ingesta = datetime.now(timezone.utc)
@@ -90,18 +92,15 @@ def ingerir_inmobiliarias(spark, catalogo):
         .withColumn("_sha256_archivo", F.lit(sha256))
     )
     # Mantener TEXT e INTEGER originales, NULL, vacíos y duplicados.
-    if datos.count() != filas_entrada:
-        raise ValueError("El conteo de Spark no coincide con SQLite. No se escribió la tabla.")
+    verificar_conteo(filas_entrada, datos.count(), "SQLite → Spark; no se escribió la tabla")
     datos.write.format("delta").mode("overwrite").saveAsTable(tabla)
-    filas_salida = spark.table(tabla).count()
-    if filas_salida != filas_entrada:
-        raise RuntimeError(
-            f"La tabla ya fue escrita, pero el conteo final no coincide: "
-            f"SQLite={filas_entrada}, Delta={filas_salida}. Revisar la ejecución."
-        )
+    version = ultima_version(spark, tabla)
+    filas_salida = spark.read.option("versionAsOf", version).table(tabla).count()
+    verificar_conteo(filas_entrada, filas_salida, "SQLite → Delta; la tabla ya fue escrita")
     return {
         "tabla": f"{catalogo}.bronze.inmobiliarias", "archivo": ruta,
         "filas_entrada": filas_entrada, "filas_salida": filas_salida,
         "sha256_archivo": sha256, "fecha_ingesta_utc": fecha_ingesta.isoformat(),
         "estado": "OK",
+        "version_delta": version,
     }

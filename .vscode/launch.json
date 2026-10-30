@@ -4,16 +4,57 @@
         {
             "type": "databricks-workflow",
             "request": "launch",
+            "name": "Bronze: todas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "todas",
+                "verificar_idempotencia": "no"
+            }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
             "name": "Bronze: reclamos",
-            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze_reclamos.py",
-            "parameters": {"catalogo": ""}
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "reclamos",
+                "verificar_idempotencia": "no"
+            }
         },
         {
             "type": "databricks-workflow",
             "request": "launch",
             "name": "Bronze: inmobiliarias",
-            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze_inmobiliarias.py",
-            "parameters": {"catalogo": ""}
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "inmobiliarias",
+                "verificar_idempotencia": "no"
+            }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Bronze: consultas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "consultas",
+                "verificar_idempotencia": "no"
+            }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Bronze: comprobar recarga",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/01_bronze.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "todas",
+                "verificar_idempotencia": "si"
+            }
         }
     ]
 }

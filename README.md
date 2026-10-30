@@ -21,7 +21,7 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 
 ```text
 .
-├── data/                                  # Datos locales; excluidos de Git
+├── data/                                  # Datos locales, excluidos de Git
 │   ├── raw/ProperatiData/                 # Paquete original de fuentes
 │   ├── bronze/                            # Datos ingeridos · Entrega 1
 │   ├── silver/                            # Datos limpios e integrados · Entrega 1
@@ -34,8 +34,15 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   ├── E4-text-to-sql-rag/
 │   └── E5-agentes/
 ├── src/                                    # Código reutilizable del proyecto
-│   ├── ingestion/
-│   ├── transformations/
+│   ├── medallion/                          # Ingeniería de datos · Entrega 1
+│   │   ├── bronze/                        # Lectura y carga de fuentes originales
+│   │   │   ├── reclamos.py
+│   │   │   ├── inmobiliarias.py
+│   │   │   ├── consultas.py
+│   │   │   ├── integridad.py
+│   │   │   └── pipeline.py                # Coordina la carga de Bronze
+│   │   ├── silver/                        # Reservada para limpieza e integración
+│   │   └── gold/                          # Reservada para datos de análisis
 │   ├── features/
 │   ├── models/
 │   ├── nlp/
