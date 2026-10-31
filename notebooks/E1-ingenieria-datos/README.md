@@ -56,12 +56,13 @@ Se conservan los campos de negocio y duplicados. Se lee directamente de `/Volume
 
 Abrir `02_silver.py`, esperar la sincronización y usar **Databricks → Run File as Workflow**. Aplica limpieza, tipado, deduplicación y reglas de negocio, enviando anomalías a tablas de cuarentena (`<catalogo>.silver.<tabla>_cuarentena`).
 
-En **Run and Debug** se puede elegir **Silver: reclamos**, **Silver: inmobiliarias** o **Silver: todas**.
+En **Run and Debug** se puede elegir **Silver: todas** o cualquiera de las fuentes individuales (**Silver: reclamos**, **Silver: inmobiliarias**, **Silver: consultas**).
 
 | Tabla en Silver | Descripción y reglas aplicadas |
 | --- | --- |
 | `reclamos` | Deduplicada por `id_reclamo`, tipado a entero y fechas a `DateType`, preservación del texto libre para E3 NLP. |
 | `inmobiliarias` | CUIT normalizado a dígitos numéricos, tarifas `>= 0`, fechas tipadas a `DateType` y deduplicada por `id_inmobiliaria`. |
+| `consultas` | **Unificación** de oct-2025/dic-2025 y ene-2026/jul-2026 bajo un esquema único armonizado, tipado de fechas a Timestamp/Date y deduplicación. |
 
 Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de filas de entrada, filas válidas, filas en cuarentena, porcentaje de aceptación y desglose de motivos de descarte.
 

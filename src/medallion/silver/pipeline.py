@@ -2,19 +2,20 @@
 
 from .reclamos import procesar_reclamos
 from .inmobiliarias import procesar_inmobiliarias
+from .consultas import procesar_consultas
 
 
 def ejecutar_silver(spark, catalogo, fuente="todas"):
-    """Ejecuta el pipeline de transformación y limpieza para Silver."""
+    """Ejecuta el pipeline de transformación, limpieza y cuarentena para Silver."""
     funciones = {
         "reclamos": procesar_reclamos,
         "inmobiliarias": procesar_inmobiliarias,
-        # 'consultas' se integrará tras la definición con el equipo
+        "consultas": procesar_consultas,
     }
 
-    fuentes_validas = {"todas", "reclamos", "inmobiliarias"}
+    fuentes_validas = {"todas", "reclamos", "inmobiliarias", "consultas"}
     if fuente not in fuentes_validas:
-        raise ValueError(f"fuente debe ser una de {fuentes_validas}. 'consultas' está pendiente.")
+        raise ValueError(f"fuente debe ser una de {fuentes_validas}.")
 
     seleccion = list(funciones) if fuente == "todas" else [fuente]
 

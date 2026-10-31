@@ -85,6 +85,16 @@
                 "catalogo": "",
                 "fuente": "inmobiliarias"
             }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Silver: consultas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "consultas"
+            }
         }
     ]
 }
