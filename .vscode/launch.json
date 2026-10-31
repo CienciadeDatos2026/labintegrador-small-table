@@ -55,6 +55,26 @@
                 "fuente": "todas",
                 "verificar_idempotencia": "si"
             }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Silver: reclamos",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "reclamos"
+            }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Silver: todas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "todas"
+            }
         }
     ]
 }

@@ -15,3 +15,13 @@
 | Validaciones sencillas y comprobación exacta de recarga opcional. | Huellas agregadas por fila en todas las cargas. | Es suficiente para el alcance académico y facilita explicar los controles. | La carga normal verifica lectura, esquema y conteos. No afirma igualdad de contenido solo por tener igual cantidad de filas. El modo de recarga compara versiones con EXCEPT ALL en ambos sentidos, excluyendo metadatos. |
 
 La lectura completa de CSV en Python, las comprobaciones reiteradas y SQLite en memoria son límites conocidos de este diseño. El análisis de escalabilidad y costos de E1 deberá explicar cómo cambiarlos ante ×100, no se supone que serverless elimine esos límites.
+
+
+# Decisiones · E1 / Silver
+
+| Decisión | Alternativas | Evidencia y motivo | Consecuencia |
+| --- | --- | --- | --- |
+| Tablas de cuarentena (`_cuarentena`) para registros con anomalías. | Filtrar/eliminar filas silenciosamente o abortar todo el pipeline. | La consigna exige explicar qué pasa con registros inválidos y reportar motivos de descarte. | El pipeline no se interrumpe por filas corruptas y se preserva trazabilidad completa para auditoría. |
+| Tipado estricto de `id_reclamo` a entero (`LongType`) y fechas a `DateType`. | Mantener campos como String o usar TimestampType. | Los identificadores son numéricos y las fechas de reclamo no contienen granularidad horaria en la fuente. | Filas con identificadores no numéricos o fechas corruptas se envían a cuarentena. |
+| Deduplicación por `id_reclamo` priorizando el evento más reciente. | Descartar arbitrariamente o permitir duplicados en Silver. | Un reclamo con mismo ID duplicado falsea conteos y rompe claves primarias en Gold. | Se conserva el registro más reciente y los duplicados van a cuarentena como `duplicado_id_reclamo`. |
+| Preservar columna `texto` original sin alteraciones ni lematización agresiva. | Limpiar signos, pasar a minúsculas o eliminar stop words en Silver. | El texto se usará en E3 (NLP) y E4 (RAG), donde embeddings y LLMs se benefician de la puntuación y redacción original. | La limpieza textual se restringe a normalización de nulos y espacios extremos. |
