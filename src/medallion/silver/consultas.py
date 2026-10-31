@@ -2,8 +2,7 @@
 
 from datetime import datetime, timezone
 from pyspark.sql import Window, functions as F
-from pyspark.sql.types import LongType
-from .calidad import resumir_calidad
+from .calidad import convertir_timestamp_seguro, resumir_calidad
 
 
 def validar_catalogo(spark, catalogo):
@@ -15,19 +14,6 @@ def validar_catalogo(spark, catalogo):
     if catalogo not in {fila[0] for fila in spark.sql("SHOW CATALOGS").collect()}:
         raise ValueError(f"El catálogo {catalogo!r} no está disponible.")
     return catalogo
-
-
-def parsear_fechas(columna):
-    """Parsea formatos mixtos (con o sin hora) a Timestamp de Spark."""
-    col_str = F.trim(columna)
-    return F.when(
-        (col_str != "") & col_str.isNotNull(),
-        F.coalesce(
-            F.to_timestamp(col_str, "yyyy-MM-dd HH:mm:ss"),
-            F.to_timestamp(col_str, "yyyy-MM-dd"),
-            F.to_timestamp(col_str),
-        ),
-    ).otherwise(F.lit(None).cast("timestamp"))
 
 
 def procesar_consultas(spark, catalogo):
@@ -45,10 +31,14 @@ def procesar_consultas(spark, catalogo):
     filas_entrada = df_2025.count() + df_2026.count()
     fecha_proceso = datetime.now(timezone.utc)
 
-    # 1. Armonización de esquema 2025 (nombres históricos en mayúsculas)
-    df_2025_armonizado = df_2025.select(
-        F.col("NRO_CONSULTA").cast(LongType()).alias("id_consulta_num"),
-        parsear_fechas(F.col("FECHA")).alias("fecha_hora_ts"),
+    # 1. Parseo seguro de timestamps para 2025
+    df_2025_ts = convertir_timestamp_seguro(df_2025, "FECHA", "fecha_hora_ts")
+    df_2025_ts = convertir_timestamp_seguro(df_2025_ts, "FECHA_DERIV", "fecha_derivacion_ts")
+    df_2025_ts = convertir_timestamp_seguro(df_2025_ts, "FECHA_RTA", "fecha_rta_ts")
+
+    df_2025_armonizado = df_2025_ts.select(
+        F.trim(F.col("NRO_CONSULTA")).alias("id_consulta_limpio"),
+        F.col("fecha_hora_ts"),
         F.trim(F.col("AVISO")).alias("id_aviso_limpio"),
         F.trim(F.col("USUARIO")).alias("id_usuario_limpio"),
         F.trim(F.col("INMOBILIARIA")).alias("id_inmobiliaria_limpio"),
@@ -56,18 +46,22 @@ def procesar_consultas(spark, catalogo):
         F.trim(F.col("CANAL")).alias("canal_limpio"),
         F.col("MENSAJE").alias("texto_limpio"),
         F.trim(F.col("SECTOR")).alias("sector_limpio"),
-        parsear_fechas(F.col("FECHA_DERIV")).alias("fecha_derivacion_ts"),
-        parsear_fechas(F.col("FECHA_RTA")).alias("fecha_rta_ts"),
+        F.col("fecha_derivacion_ts"),
+        F.col("fecha_rta_ts"),
         F.col("_archivo_origen"),
         F.col("_fecha_ingesta"),
         F.col("NRO_CONSULTA").alias("id_consulta_orig"),
         F.col("FECHA").alias("fecha_hora_orig"),
     )
 
-    # 2. Armonización de esquema 2026 (nombres modernos en minúsculas)
-    df_2026_armonizado = df_2026.select(
-        F.col("id_consulta").cast(LongType()).alias("id_consulta_num"),
-        parsear_fechas(F.col("fecha_hora")).alias("fecha_hora_ts"),
+    # 2. Parseo seguro de timestamps para 2026
+    df_2026_ts = convertir_timestamp_seguro(df_2026, "fecha_hora", "fecha_hora_ts")
+    df_2026_ts = convertir_timestamp_seguro(df_2026_ts, "fecha_derivacion", "fecha_derivacion_ts")
+    df_2026_ts = convertir_timestamp_seguro(df_2026_ts, "fecha_primera_respuesta", "fecha_rta_ts")
+
+    df_2026_armonizado = df_2026_ts.select(
+        F.trim(F.col("id_consulta")).alias("id_consulta_limpio"),
+        F.col("fecha_hora_ts"),
         F.trim(F.col("id_aviso")).alias("id_aviso_limpio"),
         F.trim(F.col("id_usuario")).alias("id_usuario_limpio"),
         F.trim(F.col("id_inmobiliaria")).alias("id_inmobiliaria_limpio"),
@@ -75,8 +69,8 @@ def procesar_consultas(spark, catalogo):
         F.trim(F.col("canal")).alias("canal_limpio"),
         F.col("texto").alias("texto_limpio"),
         F.trim(F.col("sector_derivado")).alias("sector_limpio"),
-        parsear_fechas(F.col("fecha_derivacion")).alias("fecha_derivacion_ts"),
-        parsear_fechas(F.col("fecha_primera_respuesta")).alias("fecha_rta_ts"),
+        F.col("fecha_derivacion_ts"),
+        F.col("fecha_rta_ts"),
         F.col("_archivo_origen"),
         F.col("_fecha_ingesta"),
         F.col("id_consulta").alias("id_consulta_orig"),
@@ -87,14 +81,14 @@ def procesar_consultas(spark, catalogo):
     df_unificado = df_2025_armonizado.unionByName(df_2026_armonizado)
 
     # 4. Control de duplicados por id_consulta (se conserva el más reciente)
-    ventana_id = Window.partitionBy("id_consulta_num").orderBy(
+    ventana_id = Window.partitionBy("id_consulta_limpio").orderBy(
         F.col("fecha_hora_ts").desc_nulls_last(),
         F.col("_fecha_ingesta").desc_nulls_last(),
     )
     df_con_rn = df_unificado.withColumn("_rn", F.row_number().over(ventana_id))
 
     # 5. Reglas de calidad y detección de rechazos
-    c_id_invalido = F.col("id_consulta_num").isNull() | (F.col("id_consulta_num") <= 0)
+    c_id_invalido = F.col("id_consulta_limpio").isNull() | (F.col("id_consulta_limpio") == "")
     c_fecha_invalida = F.col("fecha_hora_ts").isNull()
     c_inm_invalida = F.col("id_inmobiliaria_limpio").isNull() | (F.col("id_inmobiliaria_limpio") == "")
     c_rta_inconsistente = (
@@ -117,7 +111,7 @@ def procesar_consultas(spark, catalogo):
     df_validos = (
         df_evaluado.filter(F.col("_motivo_rechazo").isNull())
         .select(
-            F.col("id_consulta_num").alias("id_consulta"),
+            F.col("id_consulta_limpio").alias("id_consulta"),
             F.col("fecha_hora_ts").alias("fecha_hora"),
             F.to_date(F.col("fecha_hora_ts")).alias("fecha"),
             F.col("id_aviso_limpio").alias("id_aviso"),

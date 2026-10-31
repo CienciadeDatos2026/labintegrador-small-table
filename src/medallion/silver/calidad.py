@@ -1,6 +1,67 @@
-"""Métricas de calidad, auditoría y funciones auxiliares para la capa Silver."""
+"""Métricas de calidad, auditoría y funciones de parseo seguro para la capa Silver."""
 
 from pyspark.sql import functions as F
+
+
+def limpiar_meses_espanol(col_expr):
+    """Normaliza abreviaturas de meses en español (ej: 14-abr-2025 -> 14-04-2025)."""
+    c = F.lower(F.trim(col_expr))
+    meses = {
+        "ene": "01", "feb": "02", "mar": "03", "abr": "04",
+        "may": "05", "jun": "06", "jul": "07", "ago": "08",
+        "sep": "09", "oct": "10", "nov": "11", "dic": "12",
+    }
+    for mes_txt, mes_num in meses.items():
+        c = F.regexp_replace(c, f"-{mes_txt}-", f"-{mes_num}-")
+        c = F.regexp_replace(c, f"/{mes_txt}/", f"-{mes_num}-")
+        c = F.regexp_replace(c, f" {mes_txt} ", f"-{mes_num}-")
+    return c
+
+
+def convertir_fecha_segura(df, col_origen, col_destino):
+    """Parsea fechas en múltiples formatos usando try_to_date para no romper en modo ANSI."""
+    temp_col = f"_temp_f_{col_origen}"
+    df_temp = df.withColumn(temp_col, limpiar_meses_espanol(F.col(col_origen)))
+    return (
+        df_temp.withColumn(
+            col_destino,
+            F.when(
+                F.col(col_origen).isNotNull() & (F.trim(F.col(col_origen)) != ""),
+                F.coalesce(
+                    F.expr(f"try_to_date({temp_col}, 'dd-MM-yyyy')"),
+                    F.expr(f"try_to_date({temp_col}, 'd-M-yyyy')"),
+                    F.expr(f"try_to_date({temp_col}, 'yyyy-MM-dd')"),
+                    F.expr(f"try_to_date({temp_col}, 'dd/MM/yyyy')"),
+                    F.expr(f"try_to_date({temp_col}, 'd/M/yyyy')"),
+                    F.expr(f"try_cast({temp_col} as date)"),
+                ),
+            ).otherwise(F.lit(None).cast("date")),
+        )
+        .drop(temp_col)
+    )
+
+
+def convertir_timestamp_seguro(df, col_origen, col_destino):
+    """Parsea timestamps en múltiples formatos usando try_to_timestamp para no romper en modo ANSI."""
+    temp_col = f"_temp_ts_{col_origen}"
+    df_temp = df.withColumn(temp_col, limpiar_meses_espanol(F.col(col_origen)))
+    return (
+        df_temp.withColumn(
+            col_destino,
+            F.when(
+                F.col(col_origen).isNotNull() & (F.trim(F.col(col_origen)) != ""),
+                F.coalesce(
+                    F.expr(f"try_to_timestamp({temp_col}, 'yyyy-MM-dd HH:mm:ss')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'dd-MM-yyyy HH:mm:ss')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'dd/MM/yyyy HH:mm:ss')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'dd-MM-yyyy')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'yyyy-MM-dd')"),
+                    F.expr(f"try_cast({temp_col} as timestamp)"),
+                ),
+            ).otherwise(F.lit(None).cast("timestamp")),
+        )
+        .drop(temp_col)
+    )
 
 
 def resumir_calidad(spark, tabla_valida, tabla_cuarentena, nombre_entidad, filas_entrada):
@@ -27,4 +88,3 @@ def resumir_calidad(spark, tabla_valida, tabla_cuarentena, nombre_entidad, filas
         "porcentaje_aceptacion": f"{porcentaje_aceptacion}%",
         "motivos_descarte": motivos_str,
     }
-

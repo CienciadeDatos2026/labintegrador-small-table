@@ -2,8 +2,7 @@
 
 from datetime import datetime, timezone
 from pyspark.sql import Window, functions as F
-from pyspark.sql.types import LongType
-from .calidad import resumir_calidad
+from .calidad import convertir_fecha_segura, resumir_calidad
 
 
 def validar_catalogo(spark, catalogo):
@@ -21,40 +20,38 @@ def procesar_reclamos(spark, catalogo):
     """Limpia, tipa, deduplica y segrega anomalías de reclamos a cuarentena."""
     catalogo = validar_catalogo(spark, catalogo)
     catalogo_sql = "`" + catalogo.replace("`", "``") + "`"
-    
+
     tabla_bronze = f"{catalogo_sql}.bronze.reclamos"
     tabla_silver = f"{catalogo_sql}.silver.reclamos"
     tabla_cuarentena = f"{catalogo_sql}.silver.reclamos_cuarentena"
-    
+
     df_bronze = spark.table(tabla_bronze)
     filas_entrada = df_bronze.count()
     fecha_proceso = datetime.now(timezone.utc)
 
-    # 1. Tipado y estandarización inicial
+    # 1. Parseo seguro de fechas (soporta '14-abr-2025', ISO, dd/mm/yyyy sin fallar en ANSI)
+    df_con_fechas = convertir_fecha_segura(df_bronze, "fecha", "fecha_dt")
+    df_con_fechas = convertir_fecha_segura(df_con_fechas, "fecha_resolucion", "fecha_resolucion_dt")
+
+    # 2. Estandarización de texto y claves
     df_transformado = (
-        df_bronze
-        .withColumn("id_reclamo_num", F.col("id_reclamo").cast(LongType()))
+        df_con_fechas
+        .withColumn("id_reclamo_limpio", F.trim(F.col("id_reclamo")))
         .withColumn("id_inmobiliaria_limpio", F.trim(F.col("id_inmobiliaria")))
-        .withColumn("fecha_dt", F.to_date(F.col("fecha")))
-        .withColumn(
-            "fecha_resolucion_dt",
-            F.when(F.trim(F.col("fecha_resolucion")) != "", F.to_date(F.col("fecha_resolucion")))
-            .otherwise(F.lit(None).cast("date")),
-        )
         .withColumn("canal_limpio", F.trim(F.col("canal")))
         .withColumn("categoria_limpia", F.trim(F.col("categoria")))
         .withColumn("prioridad_limpia", F.trim(F.col("prioridad_asignada")))
     )
 
-    # 2. Detección de duplicados por id_reclamo (priorizando fecha más reciente)
-    ventana_id = Window.partitionBy("id_reclamo_num").orderBy(
+    # 3. Detección de duplicados por id_reclamo (priorizando fecha más reciente)
+    ventana_id = Window.partitionBy("id_reclamo_limpio").orderBy(
         F.col("fecha_dt").desc_nulls_last(),
         F.col("_fecha_ingesta").desc_nulls_last()
     )
     df_con_rn = df_transformado.withColumn("_rn", F.row_number().over(ventana_id))
 
-    # 3. Reglas de negocio y asignación de motivo de rechazo
-    c_id_invalido = F.col("id_reclamo_num").isNull() | (F.col("id_reclamo_num") <= 0)
+    # 4. Reglas de negocio y asignación de motivo de rechazo
+    c_id_invalido = F.col("id_reclamo_limpio").isNull() | (F.col("id_reclamo_limpio") == "")
     c_inm_invalido = F.col("id_inmobiliaria_limpio").isNull() | (F.col("id_inmobiliaria_limpio") == "")
     c_fecha_invalida = F.col("fecha_dt").isNull()
     c_fechas_inconsistentes = (
@@ -73,11 +70,11 @@ def procesar_reclamos(spark, catalogo):
         .otherwise(F.lit(None).cast("string"))
     )
 
-    # 4. Separación: Válidos vs Cuarentena
+    # 5. Separación: Válidos vs Cuarentena
     df_validos = (
         df_evaluado.filter(F.col("_motivo_rechazo").isNull())
         .select(
-            F.col("id_reclamo_num").alias("id_reclamo"),
+            F.col("id_reclamo_limpio").alias("id_reclamo"),
             F.col("id_inmobiliaria_limpio").alias("id_inmobiliaria"),
             F.col("fecha_dt").alias("fecha"),
             F.col("canal_limpio").alias("canal"),
@@ -107,10 +104,9 @@ def procesar_reclamos(spark, catalogo):
         )
     )
 
-    # 5. Escritura idempotente con overwrite
+    # 6. Escritura idempotente con overwrite
     df_validos.write.format("delta").mode("overwrite").saveAsTable(tabla_silver)
     df_cuarentena.write.format("delta").mode("overwrite").saveAsTable(tabla_cuarentena)
 
-    # 6. Reporte de calidad
+    # 7. Reporte de calidad
     return resumir_calidad(spark, tabla_silver, tabla_cuarentena, "reclamos", filas_entrada)
-

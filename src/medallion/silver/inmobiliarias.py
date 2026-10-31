@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from pyspark.sql import Window, functions as F
 from pyspark.sql.types import LongType
-from .calidad import resumir_calidad
+from .calidad import convertir_fecha_segura, resumir_calidad
 
 
 def validar_catalogo(spark, catalogo):
@@ -30,9 +30,13 @@ def procesar_inmobiliarias(spark, catalogo):
     filas_entrada = df_bronze.count()
     fecha_proceso = datetime.now(timezone.utc)
 
-    # 1. Limpieza y tipado según decisiones acordadas
+    # 1. Parseo seguro de fechas (soporta múltiples formatos y meses en español)
+    df_con_fechas = convertir_fecha_segura(df_bronze, "fecha_alta", "fecha_alta_dt")
+    df_con_fechas = convertir_fecha_segura(df_con_fechas, "fecha_baja", "fecha_baja_dt")
+
+    # 2. Limpieza y tipado según decisiones acordadas
     df_transformado = (
-        df_bronze
+        df_con_fechas
         .withColumn("id_inmobiliaria_limpio", F.trim(F.col("id_inmobiliaria")))
         .withColumn("razon_social_limpia", F.trim(F.col("razon_social")))
         # CUIT limpio: solo dígitos numéricos
@@ -41,23 +45,16 @@ def procesar_inmobiliarias(spark, catalogo):
         .withColumn("zona_limpia", F.trim(F.col("zona")))
         .withColumn("plan_limpio", F.trim(F.col("plan")))
         .withColumn("tarifa_mensual_num", F.col("tarifa_mensual_ars").cast(LongType()))
-        # Fechas como DateType
-        .withColumn("fecha_alta_dt", F.to_date(F.col("fecha_alta")))
-        .withColumn(
-            "fecha_baja_dt",
-            F.when(F.trim(F.col("fecha_baja")) != "", F.to_date(F.col("fecha_baja")))
-            .otherwise(F.lit(None).cast("date")),
-        )
     )
 
-    # 2. Control de duplicados por id_inmobiliaria (conservando el más reciente por fecha de alta)
+    # 3. Control de duplicados por id_inmobiliaria (conservando el más reciente por fecha de alta)
     ventana_id = Window.partitionBy("id_inmobiliaria_limpio").orderBy(
         F.col("fecha_alta_dt").desc_nulls_last(),
         F.col("_fecha_ingesta").desc_nulls_last()
     )
     df_con_rn = df_transformado.withColumn("_rn", F.row_number().over(ventana_id))
 
-    # 3. Reglas de calidad y detección de rechazos
+    # 4. Reglas de calidad y detección de rechazos
     c_id_invalido = F.col("id_inmobiliaria_limpio").isNull() | (F.col("id_inmobiliaria_limpio") == "")
     c_fecha_alta_invalida = F.col("fecha_alta_dt").isNull()
     c_tarifa_invalida = F.col("tarifa_mensual_num").isNull() | (F.col("tarifa_mensual_num") < 0)
@@ -77,7 +74,7 @@ def procesar_inmobiliarias(spark, catalogo):
         .otherwise(F.lit(None).cast("string"))
     )
 
-    # 4. Separación: Válidos vs Cuarentena
+    # 5. Separación: Válidos vs Cuarentena
     df_validos = (
         df_evaluado.filter(F.col("_motivo_rechazo").isNull())
         .select(
@@ -113,9 +110,9 @@ def procesar_inmobiliarias(spark, catalogo):
         )
     )
 
-    # 5. Escritura idempotente con overwrite
+    # 6. Escritura idempotente con overwrite
     df_validos.write.format("delta").mode("overwrite").saveAsTable(tabla_silver)
     df_cuarentena.write.format("delta").mode("overwrite").saveAsTable(tabla_cuarentena)
 
-    # 6. Reporte de calidad
+    # 7. Reporte de calidad
     return resumir_calidad(spark, tabla_silver, tabla_cuarentena, "inmobiliarias", filas_entrada)
