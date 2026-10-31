@@ -52,6 +52,19 @@ Los parámetros se configuran en `.vscode/launch.json`. El resumen debe indicar 
 
 Se conservan los campos de negocio y duplicados. Se lee directamente de `/Volumes/<catalogo>/bronze/fuentes/` y cada carga reconstruye solo las tablas de su selección. No editar originales ni ejecutar escritores simultáneos sobre las mismas tablas.
 
+## Ejecutar Silver
+
+Abrir `02_silver.py`, esperar la sincronización y usar **Databricks → Run File as Workflow**. Aplica limpieza, tipado, deduplicación y reglas de negocio, enviando anomalías a tablas de cuarentena (`<catalogo>.silver.<tabla>_cuarentena`).
+
+En **Run and Debug** se puede elegir **Silver: reclamos**, **Silver: inmobiliarias** o **Silver: todas**.
+
+| Tabla en Silver | Descripción y reglas aplicadas |
+| --- | --- |
+| `reclamos` | Deduplicada por `id_reclamo`, tipado a entero y fechas a `DateType`, preservación del texto libre para E3 NLP. |
+| `inmobiliarias` | CUIT normalizado a dígitos numéricos, tarifas `>= 0`, fechas tipadas a `DateType` y deduplicada por `id_inmobiliaria`. |
+
+Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de filas de entrada, filas válidas, filas en cuarentena, porcentaje de aceptación y desglose de motivos de descarte.
+
 [Decisiones](../../decisiones.md) · [Diccionario](../../docs/diccionario_bronce.md) · [Linaje](../../docs/linaje_bronze.md) · [Recuperación y controles](../../docs/operacion_bronze.md)
 
 [Consigna de E1](https://github.com/CienciadeDatos2026/LabIntegrador/blob/main/entregas/E1-ingenieria-de-datos/README.md) · [Configuración de la extensión](https://docs.databricks.com/aws/en/dev-tools/vscode-ext/configure)

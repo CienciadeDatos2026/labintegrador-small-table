@@ -59,6 +59,16 @@
         {
             "type": "databricks-workflow",
             "request": "launch",
+            "name": "Silver: todas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
+            "parameters": {
+                "catalogo": "",
+                "fuente": "todas"
+            }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
             "name": "Silver: reclamos",
             "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
             "parameters": {
@@ -69,11 +79,11 @@
         {
             "type": "databricks-workflow",
             "request": "launch",
-            "name": "Silver: todas",
+            "name": "Silver: inmobiliarias",
             "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/02_silver.py",
             "parameters": {
                 "catalogo": "",
-                "fuente": "todas"
+                "fuente": "inmobiliarias"
             }
         }
     ]
