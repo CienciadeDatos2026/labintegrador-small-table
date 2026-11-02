@@ -54,6 +54,8 @@ def convertir_timestamp_seguro(df, col_origen, col_destino):
                     F.expr(f"try_to_timestamp({temp_col}, 'yyyy-MM-dd HH:mm:ss')"),
                     F.expr(f"try_to_timestamp({temp_col}, 'dd-MM-yyyy HH:mm:ss')"),
                     F.expr(f"try_to_timestamp({temp_col}, 'dd/MM/yyyy HH:mm:ss')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'dd/MM/yyyy HH:mm')"),
+                    F.expr(f"try_to_timestamp({temp_col}, 'dd-MM-yyyy HH:mm')"),
                     F.expr(f"try_to_timestamp({temp_col}, 'dd-MM-yyyy')"),
                     F.expr(f"try_to_timestamp({temp_col}, 'yyyy-MM-dd')"),
                     F.expr(f"try_cast({temp_col} as timestamp)"),
@@ -64,15 +66,42 @@ def convertir_timestamp_seguro(df, col_origen, col_destino):
     )
 
 
-def resumir_calidad(spark, tabla_valida, tabla_cuarentena, nombre_entidad, filas_entrada):
+def construir_motivos_rechazo(reglas):
+    """Devuelve todos los motivos cuyas reglas resulten verdaderas."""
+    motivos = F.array(*[
+        F.when(condicion, F.lit(motivo))
+        for condicion, motivo in reglas
+    ])
+    return F.filter(motivos, lambda motivo: motivo.isNotNull())
+
+
+def resumir_calidad(
+    spark,
+    tabla_valida,
+    tabla_cuarentena,
+    nombre_entidad,
+    filas_entrada,
+    filas_validas_override=None,
+):
     """Calcula las métricas de aceptación y conteo para el reporte de calidad."""
-    filas_validas = spark.table(tabla_valida).count()
+    filas_validas = (
+        filas_validas_override
+        if filas_validas_override is not None
+        else spark.table(tabla_valida).count()
+    )
     filas_cuarentena = spark.table(tabla_cuarentena).count()
+    if filas_validas + filas_cuarentena != filas_entrada:
+        raise ValueError(
+            f"Balance de calidad inconsistente para {nombre_entidad}: "
+            f"entrada={filas_entrada}, válidas={filas_validas}, "
+            f"cuarentena={filas_cuarentena}."
+        )
 
     porcentaje_aceptacion = round((filas_validas / filas_entrada * 100), 2) if filas_entrada > 0 else 0.0
 
     motivos_df = (
         spark.table(tabla_cuarentena)
+        .select(F.explode("_motivos_rechazo").alias("_motivo_rechazo"))
         .groupBy("_motivo_rechazo")
         .count()
         .orderBy(F.col("count").desc())

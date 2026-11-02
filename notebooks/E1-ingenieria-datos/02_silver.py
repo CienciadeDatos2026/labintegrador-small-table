@@ -45,10 +45,14 @@ display(df_resumen)
 
 # COMMAND ----------
 
-tabla_cuarentena = f"`{catalogo}`.silver.{fuente}_cuarentena" if fuente != "todas" else f"`{catalogo}`.silver.reclamos_cuarentena"
-try:
+fuentes_cuarentena = (
+    ["reclamos", "inmobiliarias", "consultas"] if fuente == "todas" else [fuente]
+)
+catalogo_sql = "`" + catalogo.replace("`", "``") + "`"
+
+for nombre_fuente in fuentes_cuarentena:
+    tabla_cuarentena = f"{catalogo_sql}.silver.{nombre_fuente}_cuarentena"
+    print(f"Cuarentena: {tabla_cuarentena}")
     df_cuarentena = spark.table(tabla_cuarentena)
     display(df_cuarentena)
-except Exception:
-    print(f"No se pudo cargar la vista previa de {tabla_cuarentena}.")
 

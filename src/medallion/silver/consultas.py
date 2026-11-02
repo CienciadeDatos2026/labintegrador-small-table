@@ -1,8 +1,36 @@
-"""Armonización, limpieza, tipado y cuarentena de consultas para la capa Silver."""
+"""Armonización, limpieza, tipado y cuarentena de consultas para Silver."""
 
 from datetime import datetime, timezone
+
 from pyspark.sql import Window, functions as F
-from .calidad import convertir_timestamp_seguro, resumir_calidad
+
+from .calidad import construir_motivos_rechazo, convertir_timestamp_seguro, resumir_calidad
+
+
+MAPEO_2025 = {
+    "id_consulta": "NRO_CONSULTA",
+    "fecha_hora": "FECHA",
+    "id_aviso": "AVISO",
+    "id_usuario": "USUARIO",
+    "id_inmobiliaria": "INMOBILIARIA",
+    "id_asesor": "ASESOR",
+    "canal": "CANAL",
+    "texto": "MENSAJE",
+    "sector_derivado": "SECTOR",
+    "fecha_derivacion": "FECHA_DERIV",
+    "fecha_primera_respuesta": "FECHA_RTA",
+}
+
+MAPEO_2026 = {nombre: nombre for nombre in (
+    "id_consulta", "fecha_hora", "id_aviso", "id_usuario", "id_inmobiliaria",
+    "id_asesor", "canal", "texto", "sector_derivado", "fecha_derivacion",
+    "fecha_primera_respuesta",
+)}
+
+COLUMNAS_NEGOCIO = tuple(MAPEO_2026)
+COLUMNAS_FECHA_ORIGEN = (
+    "_fecha_hora_origen", "_fecha_derivacion_origen", "_fecha_respuesta_origen",
+)
 
 
 def validar_catalogo(spark, catalogo):
@@ -16,8 +44,32 @@ def validar_catalogo(spark, catalogo):
     return catalogo
 
 
+def armonizar_consultas(df, mapeo, sistema_origen):
+    """Proyecta ambos sistemas al contrato estándar con nombres del esquema reciente."""
+    columnas_origen = list(mapeo.values())
+    selecciones = [
+        F.trim(F.col(origen)).alias(destino)
+        for destino, origen in mapeo.items()
+        if destino != "texto"
+    ]
+    selecciones.append(F.col(mapeo["texto"]).alias("texto"))
+    selecciones.extend([
+        F.col(mapeo["fecha_hora"]).alias("_fecha_hora_origen"),
+        F.col(mapeo["fecha_derivacion"]).alias("_fecha_derivacion_origen"),
+        F.col(mapeo["fecha_primera_respuesta"]).alias("_fecha_respuesta_origen"),
+        F.lit(sistema_origen).alias("sistema_origen"),
+        F.to_json(
+            F.struct(*[F.col(columna) for columna in columnas_origen]),
+            {"ignoreNullFields": "false"},
+        ).alias("fila_origen"),
+        F.col("_archivo_origen"),
+        F.col("_fecha_ingesta"),
+    ])
+    return df.select(*selecciones)
+
+
 def procesar_consultas(spark, catalogo):
-    """Unifica las dos tablas Bronze de consultas en una sola tabla Silver limpia."""
+    """Unifica consultas, aplica validaciones y preserva filas rechazadas completas."""
     catalogo = validar_catalogo(spark, catalogo)
     catalogo_sql = "`" + catalogo.replace("`", "``") + "`"
 
@@ -26,124 +78,111 @@ def procesar_consultas(spark, catalogo):
     tabla_silver = f"{catalogo_sql}.silver.consultas"
     tabla_cuarentena = f"{catalogo_sql}.silver.consultas_cuarentena"
 
-    df_2025 = spark.table(tabla_bronze_2025)
-    df_2026 = spark.table(tabla_bronze_2026)
+    df_2025 = armonizar_consultas(spark.table(tabla_bronze_2025), MAPEO_2025, "sistema_2025")
+    df_2026 = armonizar_consultas(spark.table(tabla_bronze_2026), MAPEO_2026, "sistema_2026")
     filas_entrada = df_2025.count() + df_2026.count()
     fecha_proceso = datetime.now(timezone.utc)
 
-    # 1. Parseo seguro de timestamps para 2025
-    df_2025_ts = convertir_timestamp_seguro(df_2025, "FECHA", "fecha_hora_ts")
-    df_2025_ts = convertir_timestamp_seguro(df_2025_ts, "FECHA_DERIV", "fecha_derivacion_ts")
-    df_2025_ts = convertir_timestamp_seguro(df_2025_ts, "FECHA_RTA", "fecha_rta_ts")
+    df = df_2025.unionByName(df_2026)
+    for origen, destino in zip(COLUMNAS_FECHA_ORIGEN, (
+        "_fecha_hora_parseada", "_fecha_derivacion_parseada", "_fecha_respuesta_parseada",
+    )):
+        df = convertir_timestamp_seguro(df, origen, destino)
 
-    df_2025_armonizado = df_2025_ts.select(
-        F.trim(F.col("NRO_CONSULTA")).alias("id_consulta_limpio"),
-        F.col("fecha_hora_ts"),
-        F.trim(F.col("AVISO")).alias("id_aviso_limpio"),
-        F.trim(F.col("USUARIO")).alias("id_usuario_limpio"),
-        F.trim(F.col("INMOBILIARIA")).alias("id_inmobiliaria_limpio"),
-        F.trim(F.col("ASESOR")).alias("id_asesor_limpio"),
-        F.trim(F.col("CANAL")).alias("canal_limpio"),
-        F.col("MENSAJE").alias("texto_limpio"),
-        F.trim(F.col("SECTOR")).alias("sector_limpio"),
-        F.col("fecha_derivacion_ts"),
-        F.col("fecha_rta_ts"),
+    # La deduplicación es local al sistema. Nunca descarta filas solo porque
+    # coincida un ID entre dos fuentes distintas.
+    df = df.withColumn(
+        "_contenido_negocio",
+        F.sha2(F.to_json(F.struct(*[F.col(nombre) for nombre in COLUMNAS_NEGOCIO]),
+                         {"ignoreNullFields": "false"}), 256),
+    )
+    por_copia = Window.partitionBy("sistema_origen", "id_consulta", "_contenido_negocio").orderBy(
+        F.col("_archivo_origen").asc_nulls_last(), F.col("_fecha_ingesta").asc_nulls_last(),
+    )
+    estadisticas_id = df.groupBy("sistema_origen", "id_consulta").agg(
+        F.countDistinct("_contenido_negocio").alias("_versiones_por_id"),
+        F.count("*").alias("_copias_por_id"),
+    )
+    df = (
+        df.join(estadisticas_id, on=["sistema_origen", "id_consulta"], how="left")
+        .withColumn("_numero_copia", F.row_number().over(por_copia))
+    )
+
+    c_id_invalido = F.col("id_consulta").isNull() | (F.col("id_consulta") == "")
+    c_fecha_invalida = F.col("_fecha_hora_parseada").isNull()
+    c_derivacion_invalida = (
+        F.col("_fecha_derivacion_origen").isNotNull()
+        & (F.trim(F.col("_fecha_derivacion_origen")) != "")
+        & F.col("_fecha_derivacion_parseada").isNull()
+    )
+    c_respuesta_invalida = (
+        F.col("_fecha_respuesta_origen").isNotNull()
+        & (F.trim(F.col("_fecha_respuesta_origen")) != "")
+        & F.col("_fecha_respuesta_parseada").isNull()
+    )
+    c_inmobiliaria_invalida = F.col("id_inmobiliaria").isNull() | (F.col("id_inmobiliaria") == "")
+    c_derivacion_antes_consulta = (
+        F.col("_fecha_derivacion_parseada").isNotNull()
+        & (F.col("_fecha_derivacion_parseada") < F.col("_fecha_hora_parseada"))
+    )
+    c_respuesta_antes_consulta = (
+        F.col("_fecha_respuesta_parseada").isNotNull()
+        & (F.col("_fecha_respuesta_parseada") < F.col("_fecha_hora_parseada"))
+    )
+    c_respuesta_antes_derivacion = (
+        F.col("_fecha_respuesta_parseada").isNotNull()
+        & F.col("_fecha_derivacion_parseada").isNotNull()
+        & (F.col("_fecha_respuesta_parseada") < F.col("_fecha_derivacion_parseada"))
+    )
+    c_id_conflictivo = (~c_id_invalido) & (F.col("_versiones_por_id") > 1)
+    c_copia_exacta_extra = (
+        (~c_id_invalido)
+        & (F.col("_versiones_por_id") == 1)
+        & (F.col("_copias_por_id") > 1)
+        & (F.col("_numero_copia") > 1)
+    )
+
+    df = df.withColumn(
+        "_motivos_rechazo",
+        construir_motivos_rechazo([
+            (c_id_invalido, "id_consulta_vacio_o_nulo"),
+            (c_fecha_invalida, "fecha_hora_vacia_o_invalida"),
+            (c_derivacion_invalida, "fecha_derivacion_invalida"),
+            (c_respuesta_invalida, "fecha_primera_respuesta_invalida"),
+            (c_inmobiliaria_invalida, "id_inmobiliaria_vacio_o_nulo"),
+            (c_derivacion_antes_consulta, "derivacion_anterior_a_consulta"),
+            (c_respuesta_antes_consulta, "respuesta_anterior_a_consulta"),
+            (c_respuesta_antes_derivacion, "respuesta_anterior_a_derivacion"),
+            (c_id_conflictivo, "id_repetido_con_datos_distintos_en_mismo_sistema"),
+            (c_copia_exacta_extra, "copia_exacta_duplicada_en_mismo_sistema"),
+        ]),
+    )
+
+    columnas_publicas = [
+        F.col("id_consulta"),
+        F.col("_fecha_hora_parseada").alias("fecha_hora"),
+        F.to_date(F.col("_fecha_hora_parseada")).alias("fecha"),
+        *[F.col(nombre) for nombre in COLUMNAS_NEGOCIO[2:9]],
+        F.col("_fecha_derivacion_parseada").alias("fecha_derivacion"),
+        F.col("_fecha_respuesta_parseada").alias("fecha_primera_respuesta"),
+        F.col("sistema_origen"),
         F.col("_archivo_origen"),
         F.col("_fecha_ingesta"),
-        F.col("NRO_CONSULTA").alias("id_consulta_orig"),
-        F.col("FECHA").alias("fecha_hora_orig"),
+        F.lit(fecha_proceso).alias("_fecha_procesamiento_silver"),
+    ]
+    df_validos = df.filter(F.size(F.col("_motivos_rechazo")) == 0).select(*columnas_publicas)
+
+    # La cuarentena contiene el contrato común completo, fechas originales, JSON
+    # de la fila con nombres de origen y todos los metadatos de procedencia.
+    df_cuarentena = df.filter(F.size(F.col("_motivos_rechazo")) > 0).select(
+        *[F.col(nombre) for nombre in COLUMNAS_NEGOCIO],
+        *[F.col(nombre) for nombre in COLUMNAS_FECHA_ORIGEN],
+        F.col("sistema_origen"), F.col("fila_origen"), F.col("_archivo_origen"),
+        F.col("_fecha_ingesta"), F.col("_motivos_rechazo"),
+        F.lit(fecha_proceso).alias("_fecha_rechazo_silver"),
     )
 
-    # 2. Parseo seguro de timestamps para 2026
-    df_2026_ts = convertir_timestamp_seguro(df_2026, "fecha_hora", "fecha_hora_ts")
-    df_2026_ts = convertir_timestamp_seguro(df_2026_ts, "fecha_derivacion", "fecha_derivacion_ts")
-    df_2026_ts = convertir_timestamp_seguro(df_2026_ts, "fecha_primera_respuesta", "fecha_rta_ts")
+    df_validos.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(tabla_silver)
+    df_cuarentena.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(tabla_cuarentena)
 
-    df_2026_armonizado = df_2026_ts.select(
-        F.trim(F.col("id_consulta")).alias("id_consulta_limpio"),
-        F.col("fecha_hora_ts"),
-        F.trim(F.col("id_aviso")).alias("id_aviso_limpio"),
-        F.trim(F.col("id_usuario")).alias("id_usuario_limpio"),
-        F.trim(F.col("id_inmobiliaria")).alias("id_inmobiliaria_limpio"),
-        F.trim(F.col("id_asesor")).alias("id_asesor_limpio"),
-        F.trim(F.col("canal")).alias("canal_limpio"),
-        F.col("texto").alias("texto_limpio"),
-        F.trim(F.col("sector_derivado")).alias("sector_limpio"),
-        F.col("fecha_derivacion_ts"),
-        F.col("fecha_rta_ts"),
-        F.col("_archivo_origen"),
-        F.col("_fecha_ingesta"),
-        F.col("id_consulta").alias("id_consulta_orig"),
-        F.col("fecha_hora").alias("fecha_hora_orig"),
-    )
-
-    # 3. Unión bajo el esquema común
-    df_unificado = df_2025_armonizado.unionByName(df_2026_armonizado)
-
-    # 4. Control de duplicados por id_consulta (se conserva el más reciente)
-    ventana_id = Window.partitionBy("id_consulta_limpio").orderBy(
-        F.col("fecha_hora_ts").desc_nulls_last(),
-        F.col("_fecha_ingesta").desc_nulls_last(),
-    )
-    df_con_rn = df_unificado.withColumn("_rn", F.row_number().over(ventana_id))
-
-    # 5. Reglas de calidad y detección de rechazos
-    c_id_invalido = F.col("id_consulta_limpio").isNull() | (F.col("id_consulta_limpio") == "")
-    c_fecha_invalida = F.col("fecha_hora_ts").isNull()
-    c_inm_invalida = F.col("id_inmobiliaria_limpio").isNull() | (F.col("id_inmobiliaria_limpio") == "")
-    c_rta_inconsistente = (
-        F.col("fecha_rta_ts").isNotNull()
-        & (F.col("fecha_rta_ts") < F.col("fecha_hora_ts"))
-    )
-    c_duplicado = (F.col("_rn") > 1) & (~c_id_invalido)
-
-    df_evaluado = df_con_rn.withColumn(
-        "_motivo_rechazo",
-        F.when(c_id_invalido, F.lit("id_consulta_invalido_o_nulo"))
-        .when(c_fecha_invalida, F.lit("fecha_hora_invalida"))
-        .when(c_inm_invalida, F.lit("id_inmobiliaria_vacio_o_nulo"))
-        .when(c_rta_inconsistente, F.lit("fecha_respuesta_anterior_a_consulta"))
-        .when(c_duplicado, F.lit("duplicado_id_consulta"))
-        .otherwise(F.lit(None).cast("string")),
-    )
-
-    # 6. Separación: Válidos vs Cuarentena
-    df_validos = (
-        df_evaluado.filter(F.col("_motivo_rechazo").isNull())
-        .select(
-            F.col("id_consulta_limpio").alias("id_consulta"),
-            F.col("fecha_hora_ts").alias("fecha_hora"),
-            F.to_date(F.col("fecha_hora_ts")).alias("fecha"),
-            F.col("id_aviso_limpio").alias("id_aviso"),
-            F.col("id_usuario_limpio").alias("id_usuario"),
-            F.col("id_inmobiliaria_limpio").alias("id_inmobiliaria"),
-            F.col("id_asesor_limpio").alias("id_asesor"),
-            F.col("canal_limpio").alias("canal"),
-            F.col("texto_limpio").alias("texto"),
-            F.col("sector_limpio").alias("sector_derivado"),
-            F.col("fecha_derivacion_ts").alias("fecha_derivacion"),
-            F.col("fecha_rta_ts").alias("fecha_primera_respuesta"),
-            F.lit(fecha_proceso).alias("_fecha_procesamiento_silver"),
-            F.col("_archivo_origen"),
-        )
-    )
-
-    df_cuarentena = (
-        df_evaluado.filter(F.col("_motivo_rechazo").isNotNull())
-        .select(
-            F.col("id_consulta_orig").alias("id_consulta"),
-            F.col("fecha_hora_orig").alias("fecha_hora"),
-            F.col("id_inmobiliaria_limpio").alias("id_inmobiliaria"),
-            F.col("texto_limpio").alias("texto"),
-            F.col("_motivo_rechazo"),
-            F.lit(fecha_proceso).alias("_fecha_rechazo_silver"),
-            F.col("_archivo_origen"),
-        )
-    )
-
-    # 7. Escritura idempotente con overwrite
-    df_validos.write.format("delta").mode("overwrite").saveAsTable(tabla_silver)
-    df_cuarentena.write.format("delta").mode("overwrite").saveAsTable(tabla_cuarentena)
-
-    # 8. Reporte de calidad
     return resumir_calidad(spark, tabla_silver, tabla_cuarentena, "consultas", filas_entrada)

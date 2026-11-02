@@ -45,7 +45,7 @@ Octubre–diciembre de 2025: tres archivos Windows-1252 separados por punto y co
 
 Enero–julio de 2026: siete archivos UTF-8 separados por `,`, 785.525 registros, destino `bronze.consultas_ene_jul_2026`.
 
-Todas las columnas son String en Bronze. Las siguientes correspondencias son candidatas por sus nombres y deberán confirmarse en Silver, aquí no se renombran ni se unen entidades.
+Todas las columnas son String en Bronze. En Silver se unifican bajo los nombres del esquema más reciente, en minúscula. El detalle del contrato publicado y de sus reglas está en [Silver · consultas](../silver/consultas.md).
 
 | Nombre oct–dic 2025 | Nombre ene–jul 2026 | Significado inicial |
 | --- | --- | --- |

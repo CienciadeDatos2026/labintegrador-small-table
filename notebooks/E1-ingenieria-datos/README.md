@@ -54,17 +54,19 @@ Se conservan los campos de negocio y duplicados. Se lee directamente de `/Volume
 
 ## Ejecutar Silver
 
-Abrir `02_silver.py`, esperar la sincronización y usar **Databricks → Run File as Workflow**. Aplica limpieza, tipado, deduplicación y reglas de negocio, enviando anomalías a tablas de cuarentena (`<catalogo>.silver.<tabla>_cuarentena`).
+Abrir `02_silver.py`, esperar la sincronización y usar **Databricks → Run File as Workflow**. Aplica limpieza, tipado y reglas de negocio, enviando anomalías a tablas de cuarentena (`<catalogo>.silver.<tabla>_cuarentena`). Cada fila en cuarentena registra todos los motivos que le aplican.
 
 En **Run and Debug** se puede elegir **Silver: todas** o cualquiera de las fuentes individuales (**Silver: reclamos**, **Silver: inmobiliarias**, **Silver: consultas**).
 
 | Tabla en Silver | Descripción y reglas aplicadas |
 | --- | --- |
-| `reclamos` | Deduplicada por `id_reclamo`, tipado a entero y fechas a `DateType`, preservación del texto libre para E3 NLP. |
-| `inmobiliarias` | CUIT normalizado a dígitos numéricos, tarifas `>= 0`, fechas tipadas a `DateType` y deduplicada por `id_inmobiliaria`. |
-| `consultas` | **Unificación** de oct-2025/dic-2025 y ene-2026/jul-2026 bajo un esquema único armonizado, tipado de fechas a Timestamp/Date y deduplicación. |
+| `reclamos` | `id_reclamo` como texto y fechas a `DateType`. Conserva el texto para E3 NLP. La fecha de resolución puede estar vacía, pero si está informada y es inválida va a cuarentena. La carga no deduplica y deja disponible una clasificación reutilizable de IDs repetidos como copias exactas o conflictos. |
+| `inmobiliarias` | CUIT en formato de 11 dígitos, tarifas `>= 0` y fechas tipadas y validadas. Actualmente, si se repite `id_inmobiliaria`, se conserva una fila y las demás van a cuarentena. El criterio acordado es mandar a cuarentena solo las copias exactas sobrantes y conservar como historial las filas con datos distintos. `es_actual = 1` identifica la última versión registrada, aunque tenga `fecha_baja`; el estado de actividad se interpreta por separado. Los CUIT ficticios no se validan por dígito verificador. |
+| `consultas` | Unifica ambos sistemas con nombres del esquema reciente en minúscula, conserva el texto original, valida fechas y deduplica copias exactas dentro de cada sistema. Los IDs repetidos con contenido distinto van completos a cuarentena. |
 
-Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de filas de entrada, filas válidas, filas en cuarentena, porcentaje de aceptación y desglose de motivos de descarte.
+Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de filas de entrada, filas válidas, filas en cuarentena, porcentaje de aceptación y conteo de cada motivo; una misma fila puede contribuir a varios motivos.
+
+Para las reglas y el perfil de duplicados observado en consultas, ver [Silver · consultas](../../docs/silver/consultas.md).
 
 [Decisiones](../../decisiones.md) · [Diccionario](../../docs/diccionario_bronce.md) · [Linaje](../../docs/linaje_bronze.md) · [Recuperación y controles](../../docs/operacion_bronze.md)
 
