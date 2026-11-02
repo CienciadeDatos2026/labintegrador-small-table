@@ -68,6 +68,14 @@ Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de fi
 
 Para las reglas y el perfil de duplicados observado en consultas, ver [Silver · consultas](../../docs/silver/consultas.md).
 
-[Decisiones](../../decisiones.md) · [Diccionario](../../docs/diccionario_bronce.md) · [Linaje](../../docs/linaje_bronze.md) · [Recuperación y controles](../../docs/operacion_bronze.md)
+## Ejecutar Gold
+
+Gold requiere que las tablas `silver.reclamos`, `silver.inmobiliarias` y `silver.consultas` ya estén creadas y actualizadas. Abrir `03_gold.py`, esperar la sincronización y elegir **Gold: todas** en **Run and Debug**, o usar **Databricks → Run File as Workflow**. Gold lee Silver y publica las dimensiones y hechos en el esquema `gold`; no vuelve a ejecutar Bronze ni Silver.
+
+El resultado debe mostrar `estado=OK`, los conteos de cada dimensión y hecho, y cuántos reclamos o consultas quedaron sin una inmobiliaria relacionada. Las claves surrogate empiezan en 1 y se conservan en ejecuciones posteriores; los miembros nuevos reciben claves mayores a las ya asignadas.
+
+El diseño, los campos, las relaciones y sus límites temporales están en [Modelo Gold](../../docs/gold/modelo_gold.md).
+
+[Decisiones](../../decisiones.md) · [Diccionario Bronze](../../docs/bronze/diccionario_bronce.md) · [Linaje Bronze](../../docs/bronze/linaje_bronze.md) · [Recuperación y controles Bronze](../../docs/bronze/operacion_bronze.md)
 
 [Consigna de E1](https://github.com/CienciadeDatos2026/LabIntegrador/blob/main/entregas/E1-ingenieria-de-datos/README.md) · [Configuración de la extensión](https://docs.databricks.com/aws/en/dev-tools/vscode-ext/configure)

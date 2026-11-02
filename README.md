@@ -28,7 +28,7 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   └── gold/                              # Datos listos para análisis · Entrega 1
 ├── notebooks/                             # Exploración y análisis por entrega
 │   ├── E0-exploracion/
-│   ├── E1-ingenieria-datos/
+│   ├── E1-ingenieria-datos/               # 00 preparación, 01 Bronze, 02 Silver, 03 Gold
 │   ├── E2-features-modelos/
 │   ├── E3-nlp/
 │   ├── E4-text-to-sql-rag/
@@ -41,14 +41,24 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   │   │   ├── consultas.py             # Ingesta de consultas por período
 │   │   │   ├── integridad.py            # Conteos y comparación de recargas
 │   │   │   └── pipeline.py              # Coordina las cargas de Bronze
-│   │   ├── silver/                      # Reservada para limpieza e integración
-│   │   └── gold/                        # Reservada para datos de análisis
+│   │   ├── silver/                      # Limpieza, integración y cuarentena
+│   │   │   ├── reclamos.py              # Tipado y validación de reclamos
+│   │   │   ├── inmobiliarias.py         # Validación e historial SCD tipo 2
+│   │   │   ├── consultas.py             # Armonización y control de consultas
+│   │   │   ├── calidad.py               # Reglas y métricas compartidas
+│   │   │   └── pipeline.py              # Coordina Silver
+│   │   └── gold/                        # Modelo dimensional para análisis
+│   │       └── pipeline.py              # Dimensiones conformadas y hechos
 │   ├── features/
 │   ├── models/
 │   ├── nlp/
 │   ├── rag/
 │   └── agents/
 ├── .gitignore                              # Excluye datos locales y archivos temporales
+├── docs/                                   # Documentación de capas
+│   ├── bronze/
+│   ├── silver/
+│   └── gold/modelo_gold.md                 # Esquema y relaciones dimensionales
 ├── ficha.md                                # Ficha del equipo · Entrega 0
 └── README.md                               # Presentación del proyecto
 ```
@@ -58,6 +68,6 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 1. Cloná el repositorio y abrilo en VS Code.
 2. Descargá el paquete de datos de Properati y colocá sus fuentes en `data/raw/ProperatiData/`. Esa carpeta no se sube a Git.
 3. Configurá la extensión de Databricks con el workspace del equipo y esperá que termine la sincronización.
-4. Para ejecutar la Entrega 1, abrí `notebooks/E1-ingenieria-datos/01_bronze.py` y elegí **Databricks → Run File as Workflow**.
+4. Para ejecutar la Entrega 1, usá los notebooks en orden: `01_bronze.py`, `02_silver.py` y `03_gold.py`.
 
-Los requisitos y pasos de conexión se detallan en la [guía de E1](notebooks/E1-ingenieria-datos/README.md).
+Los requisitos, parámetros y pasos de ejecución se detallan en la [guía de E1](notebooks/E1-ingenieria-datos/README.md). El [modelo Gold](docs/gold/modelo_gold.md) explica sus tablas y relaciones.

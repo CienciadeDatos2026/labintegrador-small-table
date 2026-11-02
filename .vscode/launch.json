@@ -95,6 +95,13 @@
                 "catalogo": "",
                 "fuente": "consultas"
             }
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "Gold: todas",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/03_gold.py",
+            "parameters": {}
         }
     ]
 }
