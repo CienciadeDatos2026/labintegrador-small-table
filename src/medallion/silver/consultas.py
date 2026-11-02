@@ -129,11 +129,6 @@ def procesar_consultas(spark, catalogo):
         F.col("_fecha_respuesta_parseada").isNotNull()
         & (F.col("_fecha_respuesta_parseada") < F.col("_fecha_hora_parseada"))
     )
-    c_respuesta_antes_derivacion = (
-        F.col("_fecha_respuesta_parseada").isNotNull()
-        & F.col("_fecha_derivacion_parseada").isNotNull()
-        & (F.col("_fecha_respuesta_parseada") < F.col("_fecha_derivacion_parseada"))
-    )
     c_id_conflictivo = (~c_id_invalido) & (F.col("_versiones_por_id") > 1)
     c_copia_exacta_extra = (
         (~c_id_invalido)
@@ -152,7 +147,6 @@ def procesar_consultas(spark, catalogo):
             (c_inmobiliaria_invalida, "id_inmobiliaria_vacio_o_nulo"),
             (c_derivacion_antes_consulta, "derivacion_anterior_a_consulta"),
             (c_respuesta_antes_consulta, "respuesta_anterior_a_consulta"),
-            (c_respuesta_antes_derivacion, "respuesta_anterior_a_derivacion"),
             (c_id_conflictivo, "id_repetido_con_datos_distintos_en_mismo_sistema"),
             (c_copia_exacta_extra, "copia_exacta_duplicada_en_mismo_sistema"),
         ]),

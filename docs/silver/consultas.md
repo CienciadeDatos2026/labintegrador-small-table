@@ -17,13 +17,15 @@ La tabla `silver.consultas` usa los nombres del sistema más reciente, en minús
 | `texto` | String | Se conserva sin modificar para mantener el contenido original. |
 | `sector_derivado` | String | Se eliminan espacios externos. |
 | `fecha_derivacion` | Timestamp | Opcional. Si viene informada, debe poder parsearse y no preceder la consulta. |
-| `fecha_primera_respuesta` | Timestamp | Opcional. Si viene informada, debe poder parsearse y no preceder la consulta ni la derivación. |
+| `fecha_primera_respuesta` | Timestamp | Opcional. Si viene informada, debe poder parsearse y no preceder la consulta. |
 | `sistema_origen` | String | `sistema_2025` o `sistema_2026`. |
 | `_archivo_origen` | String | Archivo Bronze que originó la fila. |
 | `_fecha_ingesta` | Timestamp | Momento de ingesta Bronze. |
 | `_fecha_procesamiento_silver` | Timestamp | Momento de transformación Silver. |
 
 Los campos vacíos de fechas opcionales se conservan como nulos. Un campo opcional no vacío que no se puede parsear se manda a cuarentena. `fila_origen` guarda en JSON todos los campos de la fila tal como estaban en su tabla Bronze, con los nombres originales.
+
+No se exige un orden entre `fecha_derivacion` y `fecha_primera_respuesta`. El sector de derivación se carga manualmente y puede registrarse después de una respuesta; por eso, ese orden no se usa para rechazar mensajes. Cada fecha sí debe poder parsearse y no preceder a la consulta.
 
 ## Mapeo de sistemas
 
