@@ -64,3 +64,5 @@ Las versiones de inmobiliaria se conservan en `dim_inmobiliaria`, con `es_actual
 La fecha de corte de la extracción describe el paquete completo y no se repite en las filas Gold.
 
 `fact_consulta` permite analizar volumen, canales y tiempos de atención. No demuestra calidad de prospectos ni conversión comercial. Las fechas opcionales de derivación y respuesta pueden faltar. `sector_derivado` permanece como atributo de la consulta.
+
+El origen Silver y las transformaciones de cada dimensión y hecho se describen en [Linaje Gold](linaje_gold.md). El flujo completo, las decisiones de capas y el escenario de escalabilidad/costos están en [Arquitectura Medallion](../arquitectura_medallion.md).

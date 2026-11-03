@@ -1,8 +1,6 @@
 """Transformación, limpieza, tipado y cuarentena de inmobiliarias para la capa Silver."""
 
 from datetime import datetime, timezone
-from functools import reduce
-from operator import or_
 
 from pyspark.sql import Window, functions as F
 from pyspark.sql.types import LongType
@@ -28,81 +26,90 @@ def _tabla_silver_existe(spark, catalogo_sql):
 
 
 def _guardar_scd2_inmobiliarias(spark, df_entrada, tabla_silver, catalogo_sql):
-    """Guarda nuevas versiones y conserva las anteriores con es_actual=0."""
-    if not _tabla_silver_existe(spark, catalogo_sql):
-        (
-            df_entrada.withColumn("es_actual", F.lit(1).cast("int"))
-            .write.format("delta").mode("overwrite").saveAsTable(tabla_silver)
-        )
-        return
+    """Acumula versiones de negocio sin duplicar una recarga idéntica.
 
-    columnas_existentes = spark.table(tabla_silver).columns
-    if "es_actual" not in columnas_existentes:
-        # Migra la tabla Silver actual: cada fila existente es la única versión conocida.
-        spark.sql(f"ALTER TABLE {tabla_silver} ADD COLUMNS (es_actual INT)")
-        spark.sql(f"UPDATE {tabla_silver} SET es_actual = 1")
-    else:
-        spark.sql(f"UPDATE {tabla_silver} SET es_actual = 1 WHERE es_actual IS NULL")
-
-    df_actuales = (
-        spark.table(tabla_silver)
-        .filter(F.col("es_actual") == 1)
-        .alias("actual")
-    )
-    df_entrantes = df_entrada.alias("entrante")
-
-    columnas_versionadas = [
-        "razon_social", "cuit", "provincia", "zona", "plan",
+    Las filas con distinto contenido son versiones que se conservan. Si un
+    paquete posterior modifica una fila ya conocida, se agrega una observación
+    nueva y se mantiene la anterior como historial.
+    """
+    columnas_negocio = [
+        "id_inmobiliaria", "razon_social", "cuit", "provincia", "zona", "plan",
         "tarifa_mensual_ars", "fecha_alta", "fecha_baja",
     ]
-    diferencias = [
-        ~F.col(f"entrante.{columna}").eqNullSafe(F.col(f"actual.{columna}"))
-        for columna in columnas_versionadas
-    ]
-    df_cambios = (
-        df_entrantes.join(df_actuales, on="id_inmobiliaria", how="inner")
-        .filter(reduce(or_, diferencias))
-        .select("id_inmobiliaria")
-        .distinct()
-    )
+    columna_firma = "_firma_negocio_silver"
 
-    # Materializar las claves antes de modificar la tabla: el MERGE no lee de su propio destino.
-    ids_cambio = [fila["id_inmobiliaria"] for fila in df_cambios.collect()]
-    if ids_cambio:
-        esquema_id = spark.table(tabla_silver).select("id_inmobiliaria").schema
-        df_cambios_materializados = spark.createDataFrame(
-            [(id_inmobiliaria,) for id_inmobiliaria in ids_cambio],
-            schema=esquema_id,
+    def con_firma(dataframe):
+        return dataframe.withColumn(
+            columna_firma,
+            F.sha2(
+                F.to_json(
+                    F.struct(*[F.col(nombre) for nombre in columnas_negocio]),
+                    {"ignoreNullFields": "false"},
+                ),
+                256,
+            ),
         )
-        vista_cambios = "_ids_cambio_scd2_inmobiliarias"
-        df_cambios_materializados.createOrReplaceTempView(vista_cambios)
-        try:
-            # Primero se cierra la versión anterior; luego se inserta la nueva.
-            spark.sql(
-                f"""
-                MERGE INTO {tabla_silver} AS destino
-                USING {vista_cambios} AS cambios
-                ON destino.id_inmobiliaria = cambios.id_inmobiliaria
-                   AND destino.es_actual = 1
-                WHEN MATCHED THEN UPDATE SET es_actual = 0
-                """
-            )
-        finally:
-            spark.catalog.dropTempView(vista_cambios)
 
-    ids_actuales = (
-        spark.table(tabla_silver)
-        .filter(F.col("es_actual") == 1)
-        .select("id_inmobiliaria")
+    if _tabla_silver_existe(spark, catalogo_sql):
+        existentes = spark.table(tabla_silver)
+        if "es_actual" not in existentes.columns:
+            existentes = existentes.withColumn("es_actual", F.lit(1).cast("int"))
+        # Compatibilidad con la tabla previa, que ya guardaba el mismo contrato
+        # de negocio y metadatos. La marca se recalcula más abajo para el historial.
+        existentes = existentes.select(*df_entrada.columns, "es_actual")
+        firmas_existentes = con_firma(existentes).select(columna_firma).distinct()
+        nuevas = (
+            con_firma(df_entrada)
+            .join(firmas_existentes, on=columna_firma, how="left_anti")
+            .drop(columna_firma)
+            .withColumn("es_actual", F.lit(0).cast("int"))
+        )
+        historia = existentes.drop("es_actual").unionByName(nuevas.drop("es_actual"))
+
+        # Si una misma fila se había acumulado más de una vez en una tabla vieja,
+        # se deja una sola copia en el historial.
+        historia_firmada = con_firma(historia)
+        ventana_copias = Window.partitionBy(columna_firma).orderBy(
+            F.col("_fecha_procesamiento_silver").asc_nulls_last(),
+            F.col("_archivo_origen").asc_nulls_last(),
+        )
+        historia = (
+            historia_firmada.withColumn("_rn_firma", F.row_number().over(ventana_copias))
+            .filter(F.col("_rn_firma") == 1)
+            .drop(columna_firma, "_rn_firma")
+        )
+    else:
+        historia = df_entrada
+
+    # La cuenta actual es el registro de mayor fecha_alta. Ante una misma alta,
+    # prevalece la observación más reciente; luego, la fila sin fecha_baja o con
+    # baja más tardía. Si aún hay empate, no se inventa cuál es la versión actual.
+    ventana_prioridad = Window.partitionBy("id_inmobiliaria").orderBy(
+        F.col("fecha_alta").desc_nulls_last(),
+        F.col("_fecha_procesamiento_silver").desc_nulls_last(),
+        F.when(F.col("fecha_baja").isNull(), F.lit(1)).otherwise(F.lit(0)).desc(),
+        F.col("fecha_baja").desc_nulls_last(),
     )
-    df_nuevas_versiones = (
-        df_entrada.join(ids_actuales, on="id_inmobiliaria", how="left_anti")
-        .withColumn("es_actual", F.lit(1).cast("int"))
+    con_prioridad = historia.withColumn("_prioridad_actual", F.dense_rank().over(ventana_prioridad))
+    empates = (
+        con_prioridad.filter(F.col("_prioridad_actual") == 1)
+        .groupBy("id_inmobiliaria").count().filter(F.col("count") > 1).limit(1).collect()
     )
-    columnas_destino = spark.table(tabla_silver).columns
+    if empates:
+        raise ValueError(
+            "Hay registros distintos de una inmobiliaria empatados como versión actual "
+            "por fecha_alta, observación y fecha_baja. Revisá esos registros antes de "
+            "publicar Silver, no se enviaron a cuarentena ni se descartaron."
+        )
+
+    salida = (
+        historia.withColumn("_rn_actual", F.row_number().over(ventana_prioridad))
+        .withColumn("es_actual", F.when(F.col("_rn_actual") == 1, 1).otherwise(0).cast("int"))
+        .drop("_rn_actual")
+    )
     (
-        df_nuevas_versiones.select(*columnas_destino)
-        .write.format("delta").mode("append").saveAsTable(tabla_silver)
+        salida.write.format("delta").mode("overwrite")
+        .option("overwriteSchema", "true").saveAsTable(tabla_silver)
     )
 
 
@@ -137,12 +144,27 @@ def procesar_inmobiliarias(spark, catalogo):
         .withColumn("tarifa_mensual_num", F.col("tarifa_mensual_ars").cast(LongType()))
     )
 
-    # 3. Control de duplicados por id_inmobiliaria (conservando el más reciente por fecha de alta)
-    ventana_id = Window.partitionBy("id_inmobiliaria_limpio").orderBy(
-        F.col("fecha_alta_dt").desc_nulls_last(),
-        F.col("_fecha_ingesta").desc_nulls_last()
+    # 3. Distinguir copias exactas de filas históricas diferentes.
+    columnas_negocio = [
+        "id_inmobiliaria_limpio", "razon_social_limpia", "cuit_limpio",
+        "provincia_limpia", "zona_limpia", "plan_limpio", "tarifa_mensual_num",
+        "fecha_alta_dt", "fecha_baja_dt",
+    ]
+    df_firmado = df_transformado.withColumn(
+        "_firma_negocio",
+        F.sha2(
+            F.to_json(
+                F.struct(*[F.col(nombre) for nombre in columnas_negocio]),
+                {"ignoreNullFields": "false"},
+            ),
+            256,
+        ),
     )
-    df_con_rn = df_transformado.withColumn("_rn", F.row_number().over(ventana_id))
+    ventana_copias = Window.partitionBy("_firma_negocio").orderBy(
+        F.col("_archivo_origen").asc_nulls_last(),
+        F.col("_fecha_ingesta").asc_nulls_last(),
+    )
+    df_con_rn = df_firmado.withColumn("_numero_copia", F.row_number().over(ventana_copias))
 
     # 4. Reglas de calidad y detección de rechazos
     c_id_invalido = F.col("id_inmobiliaria_limpio").isNull() | (F.col("id_inmobiliaria_limpio") == "")
@@ -164,7 +186,7 @@ def procesar_inmobiliarias(spark, catalogo):
         F.col("fecha_baja_dt").isNotNull()
         & (F.col("fecha_baja_dt") < F.col("fecha_alta_dt"))
     )
-    c_duplicado = (F.col("_rn") > 1) & (~c_id_invalido)
+    c_copia_exacta = F.col("_numero_copia") > 1
 
     df_evaluado = df_con_rn.withColumn(
         "_motivos_rechazo",
@@ -176,7 +198,7 @@ def procesar_inmobiliarias(spark, catalogo):
             (c_fecha_baja_invalida, "fecha_baja_invalida"),
             (c_tarifa_invalida, "tarifa_mensual_negativa_o_invalida"),
             (c_fechas_inconsistentes, "fecha_baja_anterior_a_alta"),
-            (c_duplicado, "duplicado_id_inmobiliaria"),
+            (c_copia_exacta, "copia_exacta_repetida"),
         ]),
     )
 
@@ -216,7 +238,7 @@ def procesar_inmobiliarias(spark, catalogo):
         )
     )
 
-    # 6. Historial SCD tipo 2: solo crea una versión si cambiaron atributos de negocio.
+    # 6. Historial SCD tipo 2: conserva filas históricas y versiones observadas.
     filas_validas_entrada = df_validos.count()
     _guardar_scd2_inmobiliarias(spark, df_validos, tabla_silver, catalogo_sql)
 

@@ -354,7 +354,8 @@ def ejecutar_gold(spark, catalogo):
             F.col("q.fecha_primera_respuesta").cast("timestamp").alias("fecha_hora_primera_respuesta"),
             F.when(
                 F.col("q.fecha_primera_respuesta").isNotNull(),
-                F.col("q.fecha_primera_respuesta").cast("long") - F.col("q.fecha_hora").cast("long"),
+                F.unix_timestamp(F.col("q.fecha_primera_respuesta"))
+                - F.unix_timestamp(F.col("q.fecha_hora")),
             ).cast("long").alias("segundos_hasta_primera_respuesta"),
         )
     )

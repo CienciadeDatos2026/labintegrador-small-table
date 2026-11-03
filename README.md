@@ -28,27 +28,23 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   └── gold/                              # Datos listos para análisis · Entrega 1
 ├── notebooks/                             # Exploración y análisis por entrega
 │   ├── E0-exploracion/
-│   ├── E1-ingenieria-datos/               # 00 preparación, 01 Bronze, 02 Silver, 03 Gold
+│   ├── E1-ingenieria-datos/               # 00 preparación, 01 Bronze, 02 Silver, 03 Gold, 04 pipeline completo
 │   ├── E2-features-modelos/
 │   ├── E3-nlp/
 │   ├── E4-text-to-sql-rag/
 │   └── E5-agentes/
 ├── src/                                    # Código reutilizable del proyecto
 │   ├── medallion/                        # Ingeniería de datos · Entrega 1
+│   │   ├── pipeline.py                  # Orquesta Bronze → Silver → Gold
 │   │   ├── bronze/                      # Lectura y carga de fuentes originales
-│   │   │   ├── reclamos.py              # Ingesta de reclamos.csv
-│   │   │   ├── inmobiliarias.py         # Ingesta de inmobiliarias desde SQLite
-│   │   │   ├── consultas.py             # Ingesta de consultas por período
-│   │   │   ├── integridad.py            # Conteos y comparación de recargas
-│   │   │   └── pipeline.py              # Coordina las cargas de Bronze
+│   │   │   ├── reclamos.py, inmobiliarias.py, consultas.py
+│   │   │   ├── integridad.py            # Comparación opcional de recargas
+│   │   │   └── pipeline.py              # Coordina Bronze
 │   │   ├── silver/                      # Limpieza, integración y cuarentena
-│   │   │   ├── reclamos.py              # Tipado y validación de reclamos
-│   │   │   ├── inmobiliarias.py         # Validación e historial SCD tipo 2
-│   │   │   ├── consultas.py             # Armonización y control de consultas
+│   │   │   ├── reclamos.py, inmobiliarias.py, consultas.py
 │   │   │   ├── calidad.py               # Reglas y métricas compartidas
 │   │   │   └── pipeline.py              # Coordina Silver
-│   │   └── gold/                        # Modelo dimensional para análisis
-│   │       └── pipeline.py              # Dimensiones conformadas y hechos
+│   │   └── gold/pipeline.py             # Dimensiones y hechos
 │   ├── features/
 │   ├── models/
 │   ├── nlp/
@@ -57,8 +53,9 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 ├── .gitignore                              # Excluye datos locales y archivos temporales
 ├── docs/                                   # Documentación de capas
 │   ├── bronze/
-│   ├── silver/
-│   └── gold/modelo_gold.md                 # Esquema y relaciones dimensionales
+│   ├── silver/                              # Esquemas, reglas y cuarentenas
+│   ├── gold/                                # Modelo dimensional y linaje
+│   └── arquitectura_medallion.md            # Flujo, decisiones y escalabilidad/costos
 ├── ficha.md                                # Ficha del equipo · Entrega 0
 └── README.md                               # Presentación del proyecto
 ```
@@ -68,6 +65,6 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 1. Cloná el repositorio y abrilo en VS Code.
 2. Descargá el paquete de datos de Properati y colocá sus fuentes en `data/raw/ProperatiData/`. Esa carpeta no se sube a Git.
 3. Configurá la extensión de Databricks con el workspace del equipo y esperá que termine la sincronización.
-4. Para ejecutar la Entrega 1, usá los notebooks en orden: `01_bronze.py`, `02_silver.py` y `03_gold.py`.
+4. Para ejecutar toda la Entrega 1 de una vez, usá `notebooks/E1-ingenieria-datos/04_pipeline_completo.py`. También podés ejecutar `01_bronze.py`, `02_silver.py` o `03_gold.py` por separado al trabajar sobre una capa. La guía de E1 explica parámetros y resultados.
 
-Los requisitos, parámetros y pasos de ejecución se detallan en la [guía de E1](notebooks/E1-ingenieria-datos/README.md). El [modelo Gold](docs/gold/modelo_gold.md) explica sus tablas y relaciones.
+Los requisitos, parámetros y pasos de ejecución se detallan en la [guía de E1](notebooks/E1-ingenieria-datos/README.md). La [arquitectura Medallion](docs/arquitectura_medallion.md) describe el flujo y sus límites; la [guía Silver](docs/silver/README.md), el [modelo Gold](docs/gold/modelo_gold.md) y el [linaje Gold](docs/gold/linaje_gold.md) detallan contratos, relaciones y procedencia.

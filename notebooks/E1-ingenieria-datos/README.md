@@ -61,12 +61,14 @@ En **Run and Debug** se puede elegir **Silver: todas** o cualquiera de las fuent
 | Tabla en Silver | Descripción y reglas aplicadas |
 | --- | --- |
 | `reclamos` | `id_reclamo` como texto y fechas a `DateType`. Conserva el texto para E3 NLP. La fecha de resolución puede estar vacía, pero si está informada y es inválida va a cuarentena. La carga no deduplica y deja disponible una clasificación reutilizable de IDs repetidos como copias exactas o conflictos. |
-| `inmobiliarias` | CUIT en formato de 11 dígitos, tarifas `>= 0` y fechas tipadas y validadas. Actualmente, si se repite `id_inmobiliaria`, se conserva una fila y las demás van a cuarentena. El criterio acordado es mandar a cuarentena solo las copias exactas sobrantes y conservar como historial las filas con datos distintos. `es_actual = 1` identifica la última versión registrada, aunque tenga `fecha_baja`; el estado de actividad se interpreta por separado. Los CUIT ficticios no se validan por dígito verificador. |
+| `inmobiliarias` | CUIT en formato de 11 dígitos, tarifas `>= 0` y fechas tipadas y validadas. Solo las copias exactas sobrantes van a cuarentena; las filas distintas del mismo ID se conservan como historial. `es_actual = 1` identifica el registro con la fecha de alta más reciente, incluso si tiene fecha de baja. Los CUIT ficticios no se validan por dígito verificador. |
 | `consultas` | Unifica ambos sistemas con nombres del esquema reciente en minúscula, conserva el texto original, valida fechas y deduplica copias exactas dentro de cada sistema. Los IDs repetidos con contenido distinto van completos a cuarentena. |
 
 Cada ejecución genera en pantalla un **reporte de calidad** con el conteo de filas de entrada, filas válidas, filas en cuarentena, porcentaje de aceptación y conteo de cada motivo; una misma fila puede contribuir a varios motivos.
 
 Para las reglas y el perfil de duplicados observado en consultas, ver [Silver · consultas](../../docs/silver/consultas.md).
+Para el historial y las reglas de inmobiliarias, ver [Silver · inmobiliarias](../../docs/silver/inmobiliarias.md).
+El resumen de contratos y controles está en la [guía Silver](../../docs/silver/README.md), con detalle de [reclamos](../../docs/silver/reclamos.md).
 
 ## Ejecutar Gold
 
@@ -75,6 +77,18 @@ Gold requiere que las tablas `silver.reclamos`, `silver.inmobiliarias` y `silver
 El resultado debe mostrar `estado=OK`, los conteos de cada dimensión y hecho, y cuántos reclamos o consultas quedaron sin una inmobiliaria relacionada. Las claves surrogate empiezan en 1 y se conservan en ejecuciones posteriores; los miembros nuevos reciben claves mayores a las ya asignadas.
 
 El diseño, los campos, las relaciones y sus límites temporales están en [Modelo Gold](../../docs/gold/modelo_gold.md).
+El flujo de capas y el escenario de escalabilidad/costos están en [Arquitectura Medallion](../../docs/arquitectura_medallion.md); la procedencia de cada dimensión y hecho está en [Linaje Gold](../../docs/gold/linaje_gold.md).
+
+## Ejecutar todo E1 en orden
+
+Para reconstruir el pipeline completo desde las fuentes originales, abrir `04_pipeline_completo.py` y elegir **E1: pipeline completo** en **Run and Debug**. También se puede usar **Databricks → Run File as Workflow** sobre ese archivo. Ejecuta Bronze, luego Silver y finalmente Gold, en una sola corrida y con el mismo catálogo. Bronze y las tablas válidas de Silver se reconstruyen; Gold reconstruye los hechos y conserva las claves surrogate existentes. Los archivos fuente no se modifican.
+
+| Parámetro | Valores |
+| --- | --- |
+| `catalogo` | Nombre del catálogo de trabajo; vacío usa el catálogo actual. |
+| `verificar_recarga_bronze` | `no` para la carga normal (predeterminado); `si` para recargar y comparar Bronze antes de continuar. |
+
+La comprobación de recarga duplica el procesamiento de Bronze y no suele hacer falta en una ejecución normal. Si una capa falla, el notebook se marca como fallido y las capas posteriores no se ejecutan. Se muestran resúmenes separados de las tres capas. No ejecutes dos procesos que escriban estas mismas tablas al mismo tiempo. Esta opción complementa las ejecuciones parciales: `01_bronze.py`, `02_silver.py` y `03_gold.py` siguen sirviendo para iterar o volver a ejecutar una capa.
 
 [Decisiones](../../decisiones.md) · [Diccionario Bronze](../../docs/bronze/diccionario_bronce.md) · [Linaje Bronze](../../docs/bronze/linaje_bronze.md) · [Recuperación y controles Bronze](../../docs/bronze/operacion_bronze.md)
 

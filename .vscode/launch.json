@@ -102,6 +102,16 @@
             "name": "Gold: todas",
             "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/03_gold.py",
             "parameters": {}
+        },
+        {
+            "type": "databricks-workflow",
+            "request": "launch",
+            "name": "E1: pipeline completo",
+            "program": "${workspaceFolder}/notebooks/E1-ingenieria-datos/04_pipeline_completo.py",
+            "parameters": {
+                "catalogo": "",
+                "verificar_recarga_bronze": "no"
+            }
         }
     ]
 }
