@@ -64,3 +64,21 @@ Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, t
 | Cambios de nombres, codificación o significado entre archivos mensuales. | Documentar el esquema por archivo, armonizarlo de forma explícita y conservar el origen de cada dato. |
 | Que reclamos y cuentas no se puedan vincular o haya valores inconsistentes. | Validar claves, duplicados y registros sin correspondencia antes de integrar fuentes. |
 | Definir una métrica sin conocer el costo de falsas alarmas y bajas no detectadas. | Validar con Cuentas y Retención cómo prioriza y qué errores son más costosos antes de elegir el criterio final. |
+
+
+## 9. Asistente de datos · Entrega 4 (Text-to-SQL)
+
+### Enfoque elegido y justificación
+
+Para la Entrega 4 elegimos implementar **Text-to-SQL sobre el modelo dimensional Gold** (`fact_reclamo`, `fact_consulta` y sus 5 dimensiones conformadas en Databricks Unity Catalog), dejando fuera RAG en esta instancia:
+
+- **Alineación con el problema de negocio:** la necesidad cotidiana de Cuentas y Retención es consultar cuentas activas en riesgo, reclamos sin resolver, demoras de atención, categorías asociadas a bajas y actividad de consultas sin saber escribir `JOIN`s sobre un esquema estrella con claves surrogadas (`*_sk`).
+- **Disponibilidad de datos:** el paquete de fuentes provisto no incluye manuales de políticas internas de retención ni normativa con historial de versiones/vigencias que justifique construir un recuperador documental (RAG) con control de vigencia.
+
+### Las 5 preguntas de la gerencia
+
+1. ¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?
+2. ¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?
+3. ¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es la tarifa mensual promedio de esas cuentas?
+4. Para cada plan de inmobiliaria, ¿cuántas cuentas activas hay, cuántos reclamos abiertos acumulan y cuántas consultas de compradores recibieron?
+5. ¿Qué 10 asesores tienen más consultas sin responder y cuál es el tiempo promedio hasta la primera respuesta (en horas) en las que sí respondieron?
