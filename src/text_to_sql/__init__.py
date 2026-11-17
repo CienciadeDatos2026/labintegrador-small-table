@@ -7,11 +7,21 @@ from .contrato import (
     renderizar_contexto_prompt,
     tablas_permitidas,
 )
+from .seguridad import (
+    LIMIT_MAXIMO_DEFECTO,
+    ResultadoValidacion,
+    limpiar_sql_crudo,
+    validar_sql,
+)
 
 __all__ = [
+    "LIMIT_MAXIMO_DEFECTO",
     "RUTA_CONTRATO_DEFECTO",
+    "ResultadoValidacion",
     "cargar_contrato",
+    "limpiar_sql_crudo",
     "obtener_valores_ejemplo_databricks",
     "renderizar_contexto_prompt",
     "tablas_permitidas",
+    "validar_sql",
 ]
