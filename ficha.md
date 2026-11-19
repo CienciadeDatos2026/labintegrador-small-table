@@ -66,16 +66,25 @@ Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, t
 | Definir una métrica sin conocer el costo de falsas alarmas y bajas no detectadas. | Validar con Cuentas y Retención cómo prioriza y qué errores son más costosos antes de elegir el criterio final. |
 
 
-## 9. Asistente de datos · Entrega 4 (Text-to-SQL)
+## 9. Asistente de datos · Entrega 4 (Text-to-SQL y RAG)
 
-### Enfoque elegido y justificación
+### Enfoque elegido y justificación (Enfoque Dual)
 
-Para la Entrega 4 elegimos implementar **Text-to-SQL sobre el modelo dimensional Gold** (`fact_reclamo`, `fact_consulta` y sus 5 dimensiones conformadas en Databricks Unity Catalog), dejando fuera RAG en esta instancia:
+Para la Entrega 4 implementamos un **enfoque dual y complementario (Text-to-SQL + RAG)**, diseñado no solo para responder las necesidades analíticas y cualitativas actuales de Cuentas y Retención, sino también para sentar las bases de las dos herramientas principales que integrará el agente autónomo de la **Entrega 5**:
 
-- **Alineación con el problema de negocio:** la necesidad cotidiana de Cuentas y Retención es consultar cuentas activas en riesgo, reclamos sin resolver, demoras de atención, categorías asociadas a bajas y actividad de consultas sin saber escribir `JOIN`s sobre un esquema estrella con claves surrogadas (`*_sk`).
-- **Disponibilidad de datos:** el paquete de fuentes provisto no incluye manuales de políticas internas de retención ni normativa con historial de versiones/vigencias que justifique construir un recuperador documental (RAG) con control de vigencia.
+1. **Text-to-SQL sobre la Capa Gold (Datos Estructurados):**
+   - **Objetivo:** Permitir a los ejecutivos y líderes de retención formular consultas analíticas en lenguaje natural sobre el modelo dimensional estrella (`fact_reclamo`, `fact_consulta` y sus 5 dimensiones conformadas en Databricks Unity Catalog) sin requerir conocimiento de SQL, claves subrogadas (`*_sk`) ni sintaxis de uniones.
+   - **Valor para el negocio:** Responde preguntas cuantitativas operativas: cuentas activas en riesgo de baja, reclamos sin resolver, demoras de atención según prioridad, categorías críticas asociadas a bajas y rendimiento de asesores.
 
-### Las 5 preguntas de la gerencia
+2. **RAG sobre Reclamos y Protocolo de Retención (Datos No Estructurados y Normativos):**
+   - **Objetivo:** Recuperar semánticamente evidencia cualitativa de los textos de reclamos (`fact_reclamo.texto`, 5.285 registros) y contrastarla contra la normativa interna y acuerdos de nivel de servicio (SLAs) para guiar la acción del ejecutivo en las llamadas de retención.
+   - **Justificación metodológica y nota sobre datos sintéticos con IA:**
+     - El paquete original provisto para el laboratorio contenía tablas estructuradas y el campo de texto libre de reclamos, pero carecía de manuales normativos de retención con control de versiones.
+     - Amparados en la pauta de la consigna (*"Pueden sumar otros textos de su situación si los justifican"*), el equipo construyó el documento normativo [`docs/rag/protocolo_retencion.md`](file:///c:/Users/migue/OneDrive/Desktop/labintegrador-small-table/docs/rag/protocolo_retencion.md).
+     - **Aclaración explícita:** Este protocolo interno es una **suposición de trabajo sintetizada con asistencia de Inteligencia Artificial (IA)** por el equipo *Small-Table*. Incorpora dos versiones con control de vigencia temporal: **v1.0 (2025, Obsoleta/Derogada)** y **v2.0 (2026, Vigente)**.
+     - **Utilidad técnica:** Permite evaluar rigurosamente la capacidad del sistema RAG para filtrar por vigencia temporal (no aplicar SLAs ni descuentos derogados de 2025), responder sobre límites de bonificaciones por plan (Oro hasta 30%, Plata hasta 20%) y preparar al futuro agente de la Entrega 5 para recomendar cursos de acción comerciales concretos durante la preparación de la agenda matutina de llamadas.
+
+### Las 5 preguntas de la gerencia (Benchmark Text-to-SQL)
 
 1. ¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?
 2. ¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?
