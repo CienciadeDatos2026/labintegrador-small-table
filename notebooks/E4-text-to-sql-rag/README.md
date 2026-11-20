@@ -6,7 +6,7 @@ Estos notebooks siguen la misma convención que `notebooks/E1-ingenieria-datos/`
 
 1. `01_contrato_y_seguridad_sql.py`: carga el contrato Gold (`docs/gold/contrato_text_to_sql.json`), muestrea valores reales en `<catalogo>.gold`, renderiza el contexto para el LLM y demuestra las 4 capas de `src/text_to_sql/seguridad.py`.
 2. `02_evaluacion_text_to_sql.py`: ejecuta el asistente `AsistenteTextToSQL` sobre las 15 preguntas de prueba (`docs/e4/preguntas_sql.json`), compara contra el SQL de referencia y reporta métricas de exactitud, reintentos, latencia y errores reales.
-3. *(Próximo paso)* `03_rag_reclamos_y_protocolo.py`: indexación con metadata de `gold.fact_reclamo.texto` + `docs/rag/protocolo_retencion.md`, recuperación híbrida (BM25 + vectorial) y evaluación `recall@k` contra `docs/e4/preguntas_rag.json`.
+3. `03_rag_reclamos_y_protocolo.py`: indexación con metadata de `gold.fact_reclamo.texto` + `docs/rag/protocolo_retencion.md`, recuperación híbrida (BM25 + TF-IDF coseno) y evaluación `recall@k` contra `docs/e4/preguntas_rag.json`.
 
 ## Configuración de API Key
 
