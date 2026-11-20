@@ -8,6 +8,7 @@ import unittest
 
 from src.rag.asistente_rag import AsistenteRAG, FRASE_ABSTENCION, evaluar_recall_at_k
 from src.rag.corpus import cargar_reclamos_desde_registros, chunkear_protocolo_markdown
+from src.rag.generar_protocolo import generar_registros_protocolo
 from src.rag.recuperador import RecuperadorBM25, RecuperadorHibrido, RecuperadorTFIDF
 from src.text_to_sql.cliente_llm import RespuestaLLM
 
@@ -103,6 +104,13 @@ class TestModuloRAG(unittest.TestCase):
         )
         self.assertTrue(resp.abstencion)
         self.assertEqual(resp.citas, [])
+
+    def test_generador_protocolo_reproducible_con_vigencias(self) -> None:
+        registros = generar_registros_protocolo()
+        self.assertGreaterEqual(len(registros), 10)
+        estados = {r["estado_raw"] for r in registros}
+        self.assertEqual(estados, {"VIGENTE", "OBSOLETA"})
+        self.assertTrue(all(len(r["texto_crudo"]) > 40 for r in registros))
 
 
 if __name__ == "__main__":

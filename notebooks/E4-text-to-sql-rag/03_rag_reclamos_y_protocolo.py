@@ -25,7 +25,11 @@ else:
     raise FileNotFoundError("No se encuentra el paquete src/rag. Revisá la sincronización del repo.")
 
 from src.rag.asistente_rag import AsistenteRAG, evaluar_recall_at_k
-from src.rag.corpus import cargar_reclamos_desde_spark, chunkear_protocolo_markdown
+from src.rag.corpus import cargar_reclamos_desde_spark
+from src.rag.pipeline_protocolo import (
+    cargar_protocolo_desde_gold,
+    ejecutar_medallion_protocolo,
+)
 from src.rag.recuperador import RecuperadorBM25, RecuperadorHibrido, RecuperadorTFIDF
 from src.text_to_sql.cliente_llm import ClienteLLM, cargar_env_local
 
@@ -44,15 +48,18 @@ catalogo = spark.catalog.currentCatalog()
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 1. Construcción del corpus con metadata (Protocolo + `gold.fact_reclamo.texto`)
+# MAGIC ## 1. Ingesta Medallion del protocolo (Bronze -> Silver -> Gold) y carga del corpus Gold
 
 # COMMAND ----------
 
-chunks_protocolo = chunkear_protocolo_markdown()
+conteos_proto = ejecutar_medallion_protocolo(spark, catalogo)
+print("Pipeline Medallion del protocolo (Bronze -> Silver -> Gold):", conteos_proto)
+
+chunks_protocolo = cargar_protocolo_desde_gold(spark, catalogo)
 chunks_reclamos = cargar_reclamos_desde_spark(spark, catalogo)
 corpus_total = chunks_protocolo + chunks_reclamos
 
-print(f"Chunks de protocolo normativo: {len(chunks_protocolo)}")
+print(f"Chunks de protocolo normativo (desde Gold): {len(chunks_protocolo)}")
 print(f"Chunks de reclamos Gold con metadata: {len(chunks_reclamos):,}")
 print(f"Total corpus indexado: {len(corpus_total):,}")
 

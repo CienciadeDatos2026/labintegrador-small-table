@@ -366,6 +366,28 @@ def ejecutar_gold(spark, catalogo):
         "fact_consulta",
     )
 
+    filas_corpus_protocolo = 0
+    if _tabla_existe(spark, catalogo_sql, "silver", "protocolo_retencion"):
+        tabla_gold_proto = _tabla(catalogo_sql, "gold", "corpus_protocolo_retencion")
+        tabla_silver_proto = _tabla(catalogo_sql, "silver", "protocolo_retencion")
+        spark.sql(
+            f"""
+            CREATE OR REPLACE TABLE {tabla_gold_proto} AS
+            SELECT
+                id_documento AS chunk_id,
+                fuente,
+                'politica' AS tipo,
+                version,
+                vigencia,
+                CAST(fecha_publicacion AS STRING) AS fecha,
+                seccion,
+                texto_limpio AS texto
+            FROM {tabla_silver_proto}
+            ORDER BY version DESC, chunk_id ASC
+            """
+        )
+        filas_corpus_protocolo = spark.table(tabla_gold_proto).count()
+
     filas_sin_inmobiliaria_reclamo = hecho_reclamo.filter(F.col("inmobiliaria_sk").isNull()).count()
     filas_sin_inmobiliaria_consulta = hecho_consulta.filter(F.col("inmobiliaria_sk").isNull()).count()
     return [{
@@ -379,6 +401,7 @@ def ejecutar_gold(spark, catalogo):
         "filas_dim_fecha": dim_fecha.count(),
         "filas_fact_reclamo": spark.table(_tabla(catalogo_sql, "gold", "fact_reclamo")).count(),
         "filas_fact_consulta": spark.table(_tabla(catalogo_sql, "gold", "fact_consulta")).count(),
+        "filas_corpus_protocolo_retencion": filas_corpus_protocolo,
         "reclamos_sin_fk_inmobiliaria": filas_sin_inmobiliaria_reclamo,
         "consultas_sin_fk_inmobiliaria": filas_sin_inmobiliaria_consulta,
     }]
