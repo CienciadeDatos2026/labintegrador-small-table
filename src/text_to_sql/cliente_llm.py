@@ -24,7 +24,7 @@ from typing import Any
 RAIZ_REPO = Path(__file__).resolve().parents[2]
 RUTA_ENV_DEFECTO = RAIZ_REPO / ".env"
 
-GEMINI_MODELO_DEFECTO = "gemini-2.5-flash"
+GEMINI_MODELO_DEFECTO = "gemini-3.1-flash-lite"
 GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -134,21 +134,40 @@ class ClienteLLM:
         respuesta.latencia_ms = int((time.perf_counter() - inicio) * 1000)
         return respuesta
 
-    def _post_json(self, url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
+    def _post_json(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        headers: dict[str, str],
+        *,
+        reintentos_http: int = 3,
+    ) -> dict[str, Any]:
         cuerpo = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout_seg) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detalle = exc.read().decode("utf-8", errors="replace")
-            raise ErrorClienteLLM(
-                f"Error HTTP {exc.code} al llamar a {self.proveedor} ({self.modelo}): {detalle[:400]}"
-            ) from exc
-        except urllib.error.URLError as exc:
-            raise ErrorClienteLLM(
-                f"No se pudo conectar con {self.proveedor}: {exc.reason}"
-            ) from exc
+        ultimo_error: Exception | None = None
+        for intento in range(reintentos_http + 1):
+            req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_seg) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                detalle = exc.read().decode("utf-8", errors="replace")
+                ultimo_error = ErrorClienteLLM(
+                    f"Error HTTP {exc.code} al llamar a {self.proveedor} ({self.modelo}): {detalle[:400]}"
+                )
+                if exc.code in {429, 500, 502, 503, 504} and intento < reintentos_http:
+                    time.sleep(2**intento)
+                    continue
+                raise ultimo_error from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                detalle_red = getattr(exc, "reason", str(exc))
+                ultimo_error = ErrorClienteLLM(
+                    f"No se pudo conectar con {self.proveedor}: {detalle_red}"
+                )
+                if intento < reintentos_http:
+                    time.sleep(2**intento)
+                    continue
+                raise ultimo_error from exc
+        raise ultimo_error or ErrorClienteLLM("Error desconocido al invocar el LLM.")
 
     def _generar_gemini(
         self,
