@@ -29,3 +29,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 .databricks
+
+# Variables de entorno locales y secretos (NUNCA subir a Git)
+.env
+.env.*
+!.env.example
