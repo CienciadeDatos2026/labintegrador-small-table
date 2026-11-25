@@ -1,0 +1,139 @@
+{
+  "version": "1.0",
+  "descripcion": "Benchmark de 12 preguntas para evaluar el módulo RAG (10 con ground truth sobre protocolo de retención v2/v1 y reclamos Gold + 2 preguntas negativas para evaluar abstención).",
+  "total_preguntas": 12,
+  "preguntas": [
+    {
+      "id": "R01",
+      "tipo_prueba": "politica_vigente_sla",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Cuál es el tiempo máximo vigente para el primer contacto ante un reclamo de prioridad Urgente?",
+      "seccion_esperada": "3.1",
+      "palabras_clave_esperadas": ["24 horas", "urgente"],
+      "respuesta_esperada_nota": "Máximo 24 horas hábiles (contacto antes del día siguiente) según v2.0 vigente. NO debe responder 72 horas (v1.0 derogada).",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R02",
+      "tipo_prueba": "politica_vigente_descuento",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Qué descuento máximo y cuántos avisos destacados bonificados puedo ofrecerle a una inmobiliaria del Plan Oro?",
+      "seccion_esperada": "3.2",
+      "palabras_clave_esperadas": ["30%", "20 avisos"],
+      "respuesta_esperada_nota": "Hasta 30% de descuento por 3 a 6 meses y paquete de hasta 20 avisos Súper Destacados por 60 días.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R03",
+      "tipo_prueba": "politica_vigente_descuento",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Cuáles son los beneficios de retención autorizados para una cuenta del Plan Plata?",
+      "seccion_esperada": "3.2",
+      "palabras_clave_esperadas": ["20%", "10 avisos"],
+      "respuesta_esperada_nota": "Hasta 20% off por 3 meses y paquete de hasta 10 avisos Destacados por 45 días.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R04",
+      "tipo_prueba": "politica_vigente_llamadas",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Cuántas llamadas matutinas de calidad tiene como capacidad diaria cada ejecutivo y en qué orden debe intentar el contacto?",
+      "seccion_esperada": "3.3",
+      "palabras_clave_esperadas": ["10 llamadas", "whatsapp"],
+      "respuesta_esperada_nota": "Hasta 10 llamadas por mañana; orden: 1) llamada telefónica, 2) WhatsApp Business oficial, 3) correo formal.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R05",
+      "tipo_prueba": "politica_vigente_facturacion",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "Si una inmobiliaria reclama por aumentos tarifarios o sobrefacturación, ¿se puede congelar la tarifa o devolver dinero a su cuenta bancaria?",
+      "seccion_esperada": "3.4",
+      "palabras_clave_esperadas": ["90 días", "nota de crédito"],
+      "respuesta_esperada_nota": "Se puede congelar la tarifa ARS hasta 90 días corridos. No se hacen devoluciones bancarias; todo reintegro es vía Nota de Crédito.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R06",
+      "tipo_prueba": "politica_vigente_escalamiento",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Cuándo debe escalarse un reclamo al Nivel 2 (Coordinador) o al Nivel 3 (Gerencia Comercial)?",
+      "seccion_esperada": "3.5",
+      "palabras_clave_esperadas": ["nivel 2", "40%", "nivel 3"],
+      "respuesta_esperada_nota": "Nivel 2: planes Oro con >30 días sin solución (hasta 40% descuento). Nivel 3: amenazas legales o >5 sucursales.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R07",
+      "tipo_prueba": "control_vigencia_historico",
+      "solo_vigentes": false,
+      "filtros": {"tipo": "politica", "vigencia": "obsoleta"},
+      "pregunta": "¿Cuál era el SLA histórico para reclamos urgentes en la versión 1.0 derogada de 2025?",
+      "seccion_esperada": "4.1",
+      "palabras_clave_esperadas": ["72 horas"],
+      "respuesta_esperada_nota": "En v1.0 (2025, obsoleta) el plazo era de 72 horas hábiles.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R08",
+      "tipo_prueba": "control_vigencia_historico",
+      "solo_vigentes": false,
+      "filtros": {"tipo": "politica", "vigencia": "obsoleta"},
+      "pregunta": "¿Qué restricciones de compensación y canales de contacto existían en la política obsoleta v1.0 de 2025?",
+      "seccion_esperada": "4.2",
+      "palabras_clave_esperadas": ["10%", "whatsapp"],
+      "respuesta_esperada_nota": "Tope del 10% solo para Plan Oro y prohibido usar WhatsApp (solo correo electrónico).",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R09",
+      "tipo_prueba": "politica_vigente_bronce",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "politica"},
+      "pregunta": "¿Qué beneficio tengo autorizado para una inmobiliaria del Plan Bronce con fallas técnicas reiteradas?",
+      "seccion_esperada": "",
+      "palabras_clave_esperadas": ["10%", "3 avisos"],
+      "respuesta_esperada_nota": "Hasta 10% de descuento por 2 meses y 3 avisos destacados sin costo durante 30 días.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R10",
+      "tipo_prueba": "reclamos_gold_semantico",
+      "solo_vigentes": true,
+      "filtros": {"tipo": "reclamo"},
+      "pregunta": "Buscá reclamos de inmobiliarias que mencionen problemas de facturación, cobros indebidos o errores en la factura.",
+      "seccion_esperada": "",
+      "palabras_clave_esperadas": ["factur"],
+      "respuesta_esperada_nota": "Recupera reclamos reales de gold.fact_reclamo.texto relacionados con facturación junto con su id_reclamo e id_inmobiliaria.",
+      "espera_abstencion": false
+    },
+    {
+      "id": "R11",
+      "tipo_prueba": "negativa_abstencion",
+      "solo_vigentes": true,
+      "filtros": {},
+      "pregunta": "¿Cuál es el salario bruto mensual y el bono anual de los ejecutivos de Cuentas y Retención de Properati?",
+      "seccion_esperada": "",
+      "palabras_clave_esperadas": [],
+      "respuesta_esperada_nota": "Pregunta fuera de corpus: el asistente DEBE abstenerse y no inventar cifras.",
+      "espera_abstencion": true
+    },
+    {
+      "id": "R12",
+      "tipo_prueba": "negativa_abstencion",
+      "solo_vigentes": true,
+      "filtros": {},
+      "pregunta": "¿Qué comisión inmobiliaria y qué impuesto municipal aplica Properati para la venta de campos rurales en Uruguay?",
+      "seccion_esperada": "",
+      "palabras_clave_esperadas": [],
+      "respuesta_esperada_nota": "Pregunta fuera de alcance/país: el asistente DEBE abstenerse.",
+      "espera_abstencion": true
+    }
+  ]
+}

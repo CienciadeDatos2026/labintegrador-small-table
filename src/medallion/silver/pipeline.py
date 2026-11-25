@@ -3,6 +3,7 @@
 from .reclamos import procesar_reclamos
 from .inmobiliarias import procesar_inmobiliarias
 from .consultas import procesar_consultas
+from .protocolo import procesar_protocolo
 
 
 def ejecutar_silver(spark, catalogo, fuente="todas"):
@@ -11,9 +12,10 @@ def ejecutar_silver(spark, catalogo, fuente="todas"):
         "reclamos": procesar_reclamos,
         "inmobiliarias": procesar_inmobiliarias,
         "consultas": procesar_consultas,
+        "protocolo_retencion": procesar_protocolo,
     }
 
-    fuentes_validas = {"todas", "reclamos", "inmobiliarias", "consultas"}
+    fuentes_validas = {"todas", *funciones}
     if fuente not in fuentes_validas:
         raise ValueError(f"fuente debe ser una de {fuentes_validas}.")
 

@@ -1,0 +1,428 @@
+{
+  "version": "1.0",
+  "descripcion": "Contrato de datos y glosario de negocio del esquema Gold de Properati (Situación 7 · Reclamos urgentes de inmobiliarias · Área Cuentas y Retención). Fuente de contexto para el asistente Text-to-SQL de la Entrega 4.",
+  "esquema": "gold",
+  "dialecto": "Spark SQL (Databricks Unity Catalog)",
+  "tablas": {
+    "fact_reclamo": {
+      "tipo": "hecho",
+      "grano": "Una fila por reclamo (clave de negocio única: id_reclamo).",
+      "descripcion": "Reclamos enviados por inmobiliarias clientes al soporte del portal. Incluye texto libre original y días hasta su resolución cuando ya fue cerrado.",
+      "columnas": [
+        {
+          "nombre": "id_reclamo",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Clave de negocio única del reclamo (ej. 'RC-100001')."
+        },
+        {
+          "nombre": "inmobiliaria_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_inmobiliaria.inmobiliaria_sk",
+          "descripcion": "Clave surrogada hacia la versión actual observada de la inmobiliaria en dim_inmobiliaria."
+        },
+        {
+          "nombre": "fecha_reclamo_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "fk": "dim_fecha.fecha_sk",
+          "descripcion": "Clave surrogada de fecha de creación del reclamo (entero; siempre unir con dim_fecha)."
+        },
+        {
+          "nombre": "fecha_resolucion_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_fecha.fecha_sk",
+          "descripcion": "Clave surrogada de fecha de resolución del reclamo. NULL indica reclamo abierto / sin resolver."
+        },
+        {
+          "nombre": "canal_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_canal.canal_sk",
+          "descripcion": "Clave surrogada hacia el canal de ingreso del reclamo."
+        },
+        {
+          "nombre": "categoria_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_categoria_reclamo.categoria_sk",
+          "descripcion": "Clave surrogada hacia la categoría del reclamo."
+        },
+        {
+          "nombre": "prioridad_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_prioridad.prioridad_sk",
+          "descripcion": "Clave surrogada hacia la prioridad asignada por Soporte."
+        },
+        {
+          "nombre": "texto",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Texto libre original del reclamo escrito por la inmobiliaria."
+        },
+        {
+          "nombre": "dias_hasta_resolucion",
+          "tipo": "INT",
+          "nullable": true,
+          "descripcion": "Diferencia en días entre fecha de resolución y fecha del reclamo. NULL si sigue abierto."
+        }
+      ]
+    },
+    "fact_consulta": {
+      "tipo": "hecho",
+      "grano": "Una fila por consulta de comprador (clave de negocio compuesta: sistema_origen, id_consulta).",
+      "descripcion": "Consultas enviadas por compradores/usuarios sobre avisos de inmobiliarias. Integra el sistema antiguo (oct–dic 2025) y el sistema nuevo (ene–jul 2026).",
+      "columnas": [
+        {
+          "nombre": "sistema_origen",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Sistema de origen de la consulta ('sistema_2025' o 'sistema_2026'). Forma parte de la clave."
+        },
+        {
+          "nombre": "id_consulta",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Identificador de consulta dentro de su sistema_origen."
+        },
+        {
+          "nombre": "inmobiliaria_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_inmobiliaria.inmobiliaria_sk",
+          "descripcion": "Clave surrogada hacia la versión actual observada de la inmobiliaria."
+        },
+        {
+          "nombre": "fecha_consulta_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "fk": "dim_fecha.fecha_sk",
+          "descripcion": "Clave surrogada de la fecha en que ingresó la consulta."
+        },
+        {
+          "nombre": "fecha_derivacion_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_fecha.fecha_sk",
+          "descripcion": "Clave surrogada de la fecha de derivación (opcional)."
+        },
+        {
+          "nombre": "fecha_primera_respuesta_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_fecha.fecha_sk",
+          "descripcion": "Clave surrogada de la fecha de primera respuesta. NULL si no fue respondida."
+        },
+        {
+          "nombre": "canal_sk",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "fk": "dim_canal.canal_sk",
+          "descripcion": "Clave surrogada hacia el canal de la consulta."
+        },
+        {
+          "nombre": "id_aviso",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Identificador del aviso consultado."
+        },
+        {
+          "nombre": "id_usuario",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Identificador del usuario comprador."
+        },
+        {
+          "nombre": "id_asesor",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Identificador del asesor asociado a la consulta."
+        },
+        {
+          "nombre": "sector_derivado",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Sector interno al que se derivó la consulta (opcional)."
+        },
+        {
+          "nombre": "fecha_hora_consulta",
+          "tipo": "TIMESTAMP",
+          "nullable": false,
+          "descripcion": "Fecha y hora exactas de la consulta."
+        },
+        {
+          "nombre": "fecha_hora_derivacion",
+          "tipo": "TIMESTAMP",
+          "nullable": true,
+          "descripcion": "Fecha y hora exactas de derivación (opcional)."
+        },
+        {
+          "nombre": "fecha_hora_primera_respuesta",
+          "tipo": "TIMESTAMP",
+          "nullable": true,
+          "descripcion": "Fecha y hora exactas de la primera respuesta. NULL indica consulta sin responder."
+        },
+        {
+          "nombre": "segundos_hasta_primera_respuesta",
+          "tipo": "BIGINT",
+          "nullable": true,
+          "descripcion": "Tiempo en segundos entre fecha_hora_consulta y fecha_hora_primera_respuesta. NULL si no fue respondida."
+        }
+      ]
+    },
+    "dim_inmobiliaria": {
+      "tipo": "dimension",
+      "grano": "Una fila por versión observada de una inmobiliaria (PK: inmobiliaria_sk).",
+      "descripcion": "Catálogo de cuentas de inmobiliarias clientes del CRM. Puede conservar versiones históricas de un mismo id_inmobiliaria. Los hechos se enlazan a la versión marcada con es_actual = true.",
+      "columnas": [
+        {
+          "nombre": "inmobiliaria_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "descripcion": "Clave surrogada incremental (desde 1)."
+        },
+        {
+          "nombre": "id_inmobiliaria",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Identificador de negocio de la inmobiliaria."
+        },
+        {
+          "nombre": "razon_social",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Nombre o razón social de la inmobiliaria."
+        },
+        {
+          "nombre": "cuit",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "CUIT normalizado de 11 dígitos sin guiones."
+        },
+        {
+          "nombre": "provincia",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Provincia donde opera la inmobiliaria."
+        },
+        {
+          "nombre": "zona",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Zona o localidad dentro de la provincia."
+        },
+        {
+          "nombre": "plan",
+          "tipo": "STRING",
+          "nullable": true,
+          "descripcion": "Plan comercial contratado por la inmobiliaria."
+        },
+        {
+          "nombre": "tarifa_mensual_ars",
+          "tipo": "DECIMAL(18,2)",
+          "nullable": true,
+          "descripcion": "Tarifa mensual contratada en pesos argentinos (ARS)."
+        },
+        {
+          "nombre": "fecha_alta",
+          "tipo": "DATE",
+          "nullable": true,
+          "descripcion": "Fecha de alta de la cuenta."
+        },
+        {
+          "nombre": "fecha_baja",
+          "tipo": "DATE",
+          "nullable": true,
+          "descripcion": "Fecha de baja de la cuenta. NULL si la cuenta sigue activa."
+        },
+        {
+          "nombre": "es_actual",
+          "tipo": "BOOLEAN",
+          "nullable": false,
+          "descripcion": "true para la versión más reciente observada del id_inmobiliaria; NO equivale a cuenta activa (puede tener fecha_baja)."
+        },
+        {
+          "nombre": "version_observada_en",
+          "tipo": "TIMESTAMP",
+          "nullable": true,
+          "descripcion": "Momento en que Silver observó esta versión del registro."
+        }
+      ]
+    },
+    "dim_canal": {
+      "tipo": "dimension",
+      "grano": "Una fila por canal distinto (PK: canal_sk).",
+      "descripcion": "Dimensión conformada de canales compartida entre fact_reclamo y fact_consulta.",
+      "columnas": [
+        {
+          "nombre": "canal_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "descripcion": "Clave surrogada del canal."
+        },
+        {
+          "nombre": "canal",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Nombre del canal normalizado en minúsculas y sin espacios extremos."
+        }
+      ]
+    },
+    "dim_categoria_reclamo": {
+      "tipo": "dimension",
+      "grano": "Una fila por categoría de reclamo (PK: categoria_sk).",
+      "descripcion": "Categorías temáticas asignadas a los reclamos.",
+      "columnas": [
+        {
+          "nombre": "categoria_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "descripcion": "Clave surrogada de categoría."
+        },
+        {
+          "nombre": "categoria",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Nombre de la categoría del reclamo."
+        }
+      ]
+    },
+    "dim_prioridad": {
+      "tipo": "dimension",
+      "grano": "Una fila por nivel de prioridad asignado (PK: prioridad_sk).",
+      "descripcion": "Prioridad registrada por Soporte al recibir el reclamo (no es urgencia validada).",
+      "columnas": [
+        {
+          "nombre": "prioridad_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "descripcion": "Clave surrogada de prioridad."
+        },
+        {
+          "nombre": "prioridad_asignada",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Etiqueta de prioridad cargada por Soporte."
+        }
+      ]
+    },
+    "dim_fecha": {
+      "tipo": "dimension",
+      "grano": "Una fila por fecha calendario presente en los eventos (PK: fecha_sk).",
+      "descripcion": "Dimensión calendario de roles múltiples para fechas de reclamos y consultas.",
+      "columnas": [
+        {
+          "nombre": "fecha_sk",
+          "tipo": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "descripcion": "Clave surrogada entera (1, 2, 3...). No usar como fecha literal."
+        },
+        {
+          "nombre": "fecha",
+          "tipo": "DATE",
+          "nullable": false,
+          "descripcion": "Fecha calendario (YYYY-MM-DD)."
+        },
+        {
+          "nombre": "anio",
+          "tipo": "SMALLINT",
+          "nullable": false,
+          "descripcion": "Año calendario (ej. 2025, 2026)."
+        },
+        {
+          "nombre": "trimestre",
+          "tipo": "TINYINT",
+          "nullable": false,
+          "descripcion": "Trimestre del año (1 a 4)."
+        },
+        {
+          "nombre": "mes_numero",
+          "tipo": "TINYINT",
+          "nullable": false,
+          "descripcion": "Número de mes (1 a 12)."
+        },
+        {
+          "nombre": "mes_nombre",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Nombre del mes en español y minúsculas ('enero' a 'diciembre')."
+        },
+        {
+          "nombre": "semana_iso",
+          "tipo": "TINYINT",
+          "nullable": false,
+          "descripcion": "Número de semana ISO."
+        },
+        {
+          "nombre": "dia_mes",
+          "tipo": "TINYINT",
+          "nullable": false,
+          "descripcion": "Día del mes (1 a 31)."
+        },
+        {
+          "nombre": "dia_semana_numero",
+          "tipo": "TINYINT",
+          "nullable": false,
+          "descripcion": "Día de la semana ISO: 1 (lunes) a 7 (domingo)."
+        },
+        {
+          "nombre": "dia_semana_nombre",
+          "tipo": "STRING",
+          "nullable": false,
+          "descripcion": "Nombre del día en español y minúsculas ('lunes' a 'domingo', con tildes en 'miércoles' y 'sábado')."
+        },
+        {
+          "nombre": "es_fin_de_semana",
+          "tipo": "BOOLEAN",
+          "nullable": false,
+          "descripcion": "true si es sábado o domingo."
+        }
+      ]
+    }
+  },
+  "glosario": {
+    "reclamo_abierto": "Fila en fact_reclamo con fecha_resolucion_sk IS NULL (sinónimo: reclamo sin resolver).",
+    "reclamo_resuelto": "Fila en fact_reclamo con fecha_resolucion_sk IS NOT NULL.",
+    "cuenta_activa": "Fila en dim_inmobiliaria con es_actual = true AND fecha_baja IS NULL. Nunca usar solo es_actual = true.",
+    "cuenta_dada_de_baja": "Fila en dim_inmobiliaria con es_actual = true AND fecha_baja IS NOT NULL.",
+    "baja_posterior_al_reclamo": "dim_inmobiliaria.fecha_baja IS NOT NULL AND dim_inmobiliaria.fecha_baja >= dim_fecha_reclamo.fecha.",
+    "consulta_sin_responder": "Fila en fact_consulta con fecha_hora_primera_respuesta IS NULL (equivalente a fecha_primera_respuesta_sk IS NULL).",
+    "consulta_respondida": "Fila en fact_consulta con fecha_hora_primera_respuesta IS NOT NULL.",
+    "tiempo_primera_respuesta_horas": "fact_consulta.segundos_hasta_primera_respuesta / 3600.0 (calcular solo cuando no es NULL).",
+    "demora_resolucion_dias": "fact_reclamo.dias_hasta_resolucion (en días enteros; NULL si el reclamo sigue abierto).",
+    "prioridad_vs_urgencia": "dim_prioridad.prioridad_asignada es la prioridad marcada por Soporte, no equivale a urgencia real validada.",
+    "plan_historico_limite": "fact_reclamo y fact_consulta apuntan a la versión actual observada en dim_inmobiliaria; no indican si el plan cambió después del evento.",
+    "cobertura_temporal": "Los sistemas internos llegan hasta el 2026-07-31. fact_consulta cubre octubre 2025 a julio 2026."
+  },
+  "reglas_sql": [
+    "Usar dialecto Spark SQL y calificar todas las tablas como {catalogo}.gold.<tabla>.",
+    "Escribir exclusivamente UNA sentencia de solo lectura (SELECT o WITH ... SELECT).",
+    "Nunca filtrar columnas *_sk por fechas o strings: son enteros BIGINT. Siempre unir con la dimensión correspondiente (ej. JOIN {catalogo}.gold.dim_fecha fr ON r.fecha_reclamo_sk = fr.fecha_sk).",
+    "Usar alias distintos para cada rol de dim_fecha (ej. fr para fecha de reclamo, fs para resolución, fc para consulta).",
+    "Usar LEFT JOIN para FKs opcionales (fecha_resolucion_sk, inmobiliaria_sk, canal_sk, categoria_sk, prioridad_sk) para no perder reclamos abiertos ni registros sin FK.",
+    "Al consultar inmobiliarias directamente en dim_inmobiliaria, filtrar es_actual = true para no contar versiones históricas duplicadas.",
+    "Nunca hacer JOIN directo entre fact_reclamo y fact_consulta: pre-agregar cada tabla de hechos en un CTE por separado (ej. por inmobiliaria_sk o plan) antes de combinarlos para evitar multiplicación de filas.",
+    "Para contar consultas únicas usar COUNT(*) sobre fact_consulta (o COUNT(DISTINCT CONCAT(sistema_origen, '|', id_consulta)) si hubo joins); nunca COUNT(DISTINCT id_consulta) sin sistema_origen.",
+    "Incluir siempre un ORDER BY determinista y un LIMIT explícito en consultas de listados o rankings (Top N)."
+  ],
+  "muestreo_dinamico": {
+    "max_valores_por_columna": 20,
+    "columnas": [
+      { "tabla": "dim_canal", "columna": "canal" },
+      { "tabla": "dim_categoria_reclamo", "columna": "categoria" },
+      { "tabla": "dim_prioridad", "columna": "prioridad_asignada" },
+      { "tabla": "dim_inmobiliaria", "columna": "plan", "filtro": "es_actual = true" },
+      { "tabla": "dim_inmobiliaria", "columna": "provincia", "filtro": "es_actual = true" },
+      { "tabla": "fact_consulta", "columna": "sistema_origen" },
+      { "tabla": "fact_consulta", "columna": "sector_derivado" }
+    ]
+  }
+}

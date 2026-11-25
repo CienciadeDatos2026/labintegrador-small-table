@@ -3,6 +3,7 @@
 from .reclamos import COLUMNAS_RECLAMOS, ingerir_reclamos
 from .inmobiliarias import ESQUEMA_INMOBILIARIAS, ingerir_inmobiliarias
 from .consultas import FORMATOS, ingerir_consultas
+from .protocolo import COLUMNAS_PROTOCOLO, ingerir_protocolo
 from .integridad import verificar_versiones
 
 
@@ -11,9 +12,12 @@ def ejecutar_bronze(spark, catalogo, fuente="todas", verificar_idempotencia=Fals
         "reclamos": ingerir_reclamos,
         "inmobiliarias": ingerir_inmobiliarias,
         "consultas": ingerir_consultas,
+        "protocolo_retencion": ingerir_protocolo,
     }
     if fuente not in {"todas", *funciones}:
-        raise ValueError("fuente debe ser todas, reclamos, inmobiliarias o consultas.")
+        raise ValueError(
+            "fuente debe ser todas, reclamos, inmobiliarias, consultas o protocolo_retencion."
+        )
     seleccion = list(funciones) if fuente == "todas" else [fuente]
     catalogo = catalogo.strip()
     if not catalogo or any(c in catalogo for c in ("/", "\\")):
@@ -28,6 +32,7 @@ def ejecutar_bronze(spark, catalogo, fuente="todas", verificar_idempotencia=Fals
     columnas = {
         "reclamos": list(COLUMNAS_RECLAMOS),
         "inmobiliarias": [nombre for nombre, _ in ESQUEMA_INMOBILIARIAS],
+        "protocolo_retencion": list(COLUMNAS_PROTOCOLO),
         **{formato["tabla"]: list(formato["columnas"]) for formato in FORMATOS.values()},
     }
     resultado = []

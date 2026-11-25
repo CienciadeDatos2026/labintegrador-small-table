@@ -1,0 +1,251 @@
+"""Cliente LLM liviano (sin dependencias externas) para Text-to-SQL y RAG.
+
+Soporta de forma nativa:
+- Google Gemini API (Google AI Studio) vía REST (`LLM_PROVIDER=gemini`).
+- Cualquier API compatible con OpenAI (Groq, OpenAI, Databricks Serving)
+  vía REST (`LLM_PROVIDER=openai_compatible`).
+
+Carga automáticamente variables desde `.env` en la raíz del repositorio si no
+están ya presentes en el entorno del sistema.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+RAIZ_REPO = Path(__file__).resolve().parents[2]
+RUTA_ENV_DEFECTO = RAIZ_REPO / ".env"
+
+GEMINI_MODELO_DEFECTO = "gemini-3.1-flash-lite"
+GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+@dataclass
+class RespuestaLLM:
+    """Respuesta estructurada y trazable de una invocación al LLM."""
+
+    texto: str
+    modelo: str
+    proveedor: str
+    tokens_entrada: int | None = None
+    tokens_salida: int | None = None
+    latencia_ms: int = 0
+
+
+def cargar_env_local(ruta_env: str | Path | None = None) -> dict[str, str]:
+    """Lee un archivo .env simple (KEY=VALUE) e inyecta solo variables faltantes."""
+    ruta = Path(ruta_env) if ruta_env is not None else RUTA_ENV_DEFECTO
+    cargadas: dict[str, str] = {}
+    if not ruta.is_file():
+        return cargadas
+
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        limpia = linea.strip()
+        if not limpia or limpia.startswith("#") or "=" not in limpia:
+            continue
+        clave, valor = limpia.split("=", 1)
+        clave = clave.strip()
+        valor = valor.strip().strip('"').strip("'")
+        if not clave:
+            continue
+        cargadas[clave] = valor
+        if clave not in os.environ or not os.environ[clave]:
+            os.environ[clave] = valor
+    return cargadas
+
+
+class ErrorClienteLLM(RuntimeError):
+    """Error controlado al invocar el proveedor de LLM."""
+
+
+class ClienteLLM:
+    """Cliente multi-proveedor con interfaz uniforme `.generar(...)`."""
+
+    def __init__(
+        self,
+        *,
+        proveedor: str | None = None,
+        modelo: str | None = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout_seg: int = 60,
+        ruta_env: str | Path | None = None,
+    ) -> None:
+        cargar_env_local(ruta_env)
+
+        self.proveedor = (proveedor or os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
+        self.timeout_seg = int(timeout_seg)
+
+        if self.proveedor == "gemini":
+            self.api_key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+            self.modelo = (modelo or os.environ.get("GEMINI_MODEL") or GEMINI_MODELO_DEFECTO).strip()
+            self.base_url = (base_url or GEMINI_URL_BASE).rstrip("/")
+            if not self.api_key or self.api_key == "PEGA_TU_API_KEY_AQUI":
+                raise ErrorClienteLLM(
+                    "Falta configurar GEMINI_API_KEY en el archivo .env (o variable de entorno)."
+                )
+        elif self.proveedor == "openai_compatible":
+            self.api_key = (api_key or os.environ.get("OPENAI_API_KEY") or "").strip()
+            self.modelo = (modelo or os.environ.get("OPENAI_MODEL") or "llama-3.3-70b-versatile").strip()
+            self.base_url = (
+                base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
+            ).rstrip("/")
+            if not self.api_key:
+                raise ErrorClienteLLM(
+                    "Falta configurar OPENAI_API_KEY en el archivo .env (o variable de entorno)."
+                )
+        else:
+            raise ErrorClienteLLM(
+                f"Proveedor LLM no soportado: '{self.proveedor}'. Usá 'gemini' o 'openai_compatible'."
+            )
+
+    def generar(
+        self,
+        prompt_usuario: str,
+        *,
+        prompt_sistema: str | None = None,
+        temperatura: float = 0.0,
+        max_tokens: int = 1024,
+    ) -> RespuestaLLM:
+        """Envía una solicitud de generación de texto al LLM configurado."""
+        inicio = time.perf_counter()
+        if self.proveedor == "gemini":
+            respuesta = self._generar_gemini(
+                prompt_usuario,
+                prompt_sistema=prompt_sistema,
+                temperatura=temperatura,
+                max_tokens=max_tokens,
+            )
+        else:
+            respuesta = self._generar_openai_compatible(
+                prompt_usuario,
+                prompt_sistema=prompt_sistema,
+                temperatura=temperatura,
+                max_tokens=max_tokens,
+            )
+        respuesta.latencia_ms = int((time.perf_counter() - inicio) * 1000)
+        return respuesta
+
+    def _post_json(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        headers: dict[str, str],
+        *,
+        reintentos_http: int = 3,
+    ) -> dict[str, Any]:
+        cuerpo = json.dumps(payload).encode("utf-8")
+        ultimo_error: Exception | None = None
+        for intento in range(reintentos_http + 1):
+            req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_seg) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                detalle = exc.read().decode("utf-8", errors="replace")
+                ultimo_error = ErrorClienteLLM(
+                    f"Error HTTP {exc.code} al llamar a {self.proveedor} ({self.modelo}): {detalle[:400]}"
+                )
+                if exc.code in {429, 500, 502, 503, 504} and intento < reintentos_http:
+                    time.sleep(2**intento)
+                    continue
+                raise ultimo_error from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                detalle_red = getattr(exc, "reason", str(exc))
+                ultimo_error = ErrorClienteLLM(
+                    f"No se pudo conectar con {self.proveedor}: {detalle_red}"
+                )
+                if intento < reintentos_http:
+                    time.sleep(2**intento)
+                    continue
+                raise ultimo_error from exc
+        raise ultimo_error or ErrorClienteLLM("Error desconocido al invocar el LLM.")
+
+    def _generar_gemini(
+        self,
+        prompt_usuario: str,
+        *,
+        prompt_sistema: str | None,
+        temperatura: float,
+        max_tokens: int,
+    ) -> RespuestaLLM:
+        modelo_url = urllib.parse.quote(self.modelo, safe="")
+        url = f"{self.base_url}/{modelo_url}:generateContent?key={urllib.parse.quote(self.api_key, safe='')}"
+
+        payload: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": [{"text": prompt_usuario}]}],
+            "generationConfig": {
+                "temperature": temperatura,
+                "maxOutputTokens": max_tokens,
+            },
+        }
+        if prompt_sistema:
+            payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}
+
+        data = self._post_json(url, payload, headers={"Content-Type": "application/json"})
+
+        candidatos = data.get("candidates") or []
+        if not candidatos:
+            bloqueo = data.get("promptFeedback", {})
+            raise ErrorClienteLLM(f"Gemini no devolvió candidatos de respuesta: {bloqueo}")
+
+        partes = candidatos[0].get("content", {}).get("parts") or []
+        texto = "".join(str(p.get("text", "")) for p in partes).strip()
+        uso = data.get("usageMetadata") or {}
+
+        return RespuestaLLM(
+            texto=texto,
+            modelo=self.modelo,
+            proveedor=self.proveedor,
+            tokens_entrada=uso.get("promptTokenCount"),
+            tokens_salida=uso.get("candidatesTokenCount"),
+        )
+
+    def _generar_openai_compatible(
+        self,
+        prompt_usuario: str,
+        *,
+        prompt_sistema: str | None,
+        temperatura: float,
+        max_tokens: int,
+    ) -> RespuestaLLM:
+        url = f"{self.base_url}/chat/completions"
+        mensajes: list[dict[str, str]] = []
+        if prompt_sistema:
+            mensajes.append({"role": "system", "content": prompt_sistema})
+        mensajes.append({"role": "user", "content": prompt_usuario})
+
+        payload = {
+            "model": self.modelo,
+            "messages": mensajes,
+            "temperature": temperatura,
+            "max_tokens": max_tokens,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+        }
+        data = self._post_json(url, payload, headers=headers)
+
+        opciones = data.get("choices") or []
+        if not opciones:
+            raise ErrorClienteLLM(f"Respuesta vacía del proveedor {self.proveedor}: {data}")
+
+        texto = str(opciones[0].get("message", {}).get("content", "")).strip()
+        uso = data.get("usage") or {}
+
+        return RespuestaLLM(
+            texto=texto,
+            modelo=self.modelo,
+            proveedor=self.proveedor,
+            tokens_entrada=uso.get("prompt_tokens"),
+            tokens_salida=uso.get("completion_tokens"),
+        )

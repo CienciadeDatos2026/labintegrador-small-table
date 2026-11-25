@@ -1,0 +1,142 @@
+{
+  "version": "1.0",
+  "descripcion": "Conjunto de prueba de 15 preguntas para evaluar el asistente Text-to-SQL sobre el esquema Gold de Properati (Situación 7 · Cuentas y Retención). Incluye las 5 preguntas de la gerencia de ficha.md.",
+  "total_preguntas": 15,
+  "preguntas": [
+    {
+      "id": "Q01",
+      "es_gerencia": true,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_reclamo", "dim_inmobiliaria"],
+      "pregunta": "¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?",
+      "sql_referencia": "SELECT i.id_inmobiliaria, i.razon_social, i.plan, i.tarifa_mensual_ars, COUNT(*) AS reclamos_abiertos FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_inmobiliaria i ON r.inmobiliaria_sk = i.inmobiliaria_sk WHERE r.fecha_resolucion_sk IS NULL AND i.es_actual = true AND i.fecha_baja IS NULL GROUP BY i.id_inmobiliaria, i.razon_social, i.plan, i.tarifa_mensual_ars ORDER BY reclamos_abiertos DESC, i.tarifa_mensual_ars DESC, i.id_inmobiliaria ASC LIMIT 10",
+      "resultado_esperado_nota": "Hasta 10 filas ordenadas por reclamos_abiertos DESC con id_inmobiliaria, razon_social, plan, tarifa_mensual_ars y conteo de reclamos abiertos."
+    },
+    {
+      "id": "Q02",
+      "es_gerencia": true,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_reclamo", "dim_prioridad"],
+      "pregunta": "¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?",
+      "sql_referencia": "SELECT COALESCE(p.prioridad_asignada, 'sin_prioridad') AS prioridad_asignada, ROUND(AVG(r.dias_hasta_resolucion), 2) AS demora_promedio_dias, SUM(CASE WHEN r.fecha_resolucion_sk IS NULL THEN 1 ELSE 0 END) AS reclamos_abiertos, COUNT(*) AS total_reclamos FROM {catalogo}.gold.fact_reclamo r LEFT JOIN {catalogo}.gold.dim_prioridad p ON r.prioridad_sk = p.prioridad_sk GROUP BY COALESCE(p.prioridad_asignada, 'sin_prioridad') ORDER BY reclamos_abiertos DESC, prioridad_asignada ASC LIMIT 50",
+      "resultado_esperado_nota": "Una fila por prioridad asignada con demora promedio en días (solo resueltos), cantidad de abiertos y total de reclamos."
+    },
+    {
+      "id": "Q03",
+      "es_gerencia": true,
+      "dificultad": "alta",
+      "tablas_involucradas": ["fact_reclamo", "dim_inmobiliaria", "dim_fecha", "dim_categoria_reclamo"],
+      "pregunta": "¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es la tarifa mensual promedio de esas cuentas?",
+      "sql_referencia": "SELECT COALESCE(cat.categoria, 'sin_categoria') AS categoria, COUNT(*) AS reclamos_previos_a_baja, COUNT(DISTINCT i.id_inmobiliaria) AS inmobiliarias_con_baja, ROUND(AVG(i.tarifa_mensual_ars), 2) AS tarifa_mensual_promedio_ars FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_inmobiliaria i ON r.inmobiliaria_sk = i.inmobiliaria_sk JOIN {catalogo}.gold.dim_fecha fr ON r.fecha_reclamo_sk = fr.fecha_sk LEFT JOIN {catalogo}.gold.dim_categoria_reclamo cat ON r.categoria_sk = cat.categoria_sk WHERE i.es_actual = true AND i.fecha_baja IS NOT NULL AND i.fecha_baja >= fr.fecha GROUP BY COALESCE(cat.categoria, 'sin_categoria') ORDER BY reclamos_previos_a_baja DESC, categoria ASC LIMIT 50",
+      "resultado_esperado_nota": "Ranking de categorías ordenadas por reclamos previos a la baja, con cantidad de inmobiliarias y tarifa mensual promedio."
+    },
+    {
+      "id": "Q04",
+      "es_gerencia": true,
+      "dificultad": "alta",
+      "tablas_involucradas": ["dim_inmobiliaria", "fact_reclamo", "fact_consulta"],
+      "pregunta": "Para cada plan de inmobiliaria, ¿cuántas cuentas activas hay, cuántos reclamos abiertos acumulan y cuántas consultas de compradores recibieron?",
+      "sql_referencia": "WITH cuentas_por_plan AS (SELECT COALESCE(plan, 'sin_plan') AS plan, SUM(CASE WHEN fecha_baja IS NULL THEN 1 ELSE 0 END) AS cuentas_activas FROM {catalogo}.gold.dim_inmobiliaria WHERE es_actual = true GROUP BY COALESCE(plan, 'sin_plan')), reclamos_por_plan AS (SELECT COALESCE(i.plan, 'sin_plan') AS plan, SUM(CASE WHEN r.fecha_resolucion_sk IS NULL THEN 1 ELSE 0 END) AS reclamos_abiertos FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_inmobiliaria i ON r.inmobiliaria_sk = i.inmobiliaria_sk WHERE i.es_actual = true GROUP BY COALESCE(i.plan, 'sin_plan')), consultas_por_plan AS (SELECT COALESCE(i.plan, 'sin_plan') AS plan, COUNT(*) AS total_consultas FROM {catalogo}.gold.fact_consulta q JOIN {catalogo}.gold.dim_inmobiliaria i ON q.inmobiliaria_sk = i.inmobiliaria_sk WHERE i.es_actual = true GROUP BY COALESCE(i.plan, 'sin_plan')) SELECT c.plan, c.cuentas_activas, COALESCE(r.reclamos_abiertos, 0) AS reclamos_abiertos, COALESCE(q.total_consultas, 0) AS total_consultas FROM cuentas_por_plan c LEFT JOIN reclamos_por_plan r ON c.plan = r.plan LEFT JOIN consultas_por_plan q ON c.plan = q.plan ORDER BY c.cuentas_activas DESC, c.plan ASC LIMIT 50",
+      "resultado_esperado_nota": "Una fila por plan combinando ambos hechos pre-agregados sin producto cartesiano."
+    },
+    {
+      "id": "Q05",
+      "es_gerencia": true,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_consulta"],
+      "pregunta": "¿Qué 10 asesores tienen más consultas sin responder y cuál es el tiempo promedio hasta la primera respuesta (en horas) en las que sí respondieron?",
+      "sql_referencia": "SELECT id_asesor, SUM(CASE WHEN fecha_hora_primera_respuesta IS NULL THEN 1 ELSE 0 END) AS consultas_sin_responder, ROUND(AVG(segundos_hasta_primera_respuesta / 3600.0), 2) AS tiempo_promedio_respuesta_horas FROM {catalogo}.gold.fact_consulta WHERE id_asesor IS NOT NULL AND TRIM(id_asesor) <> '' GROUP BY id_asesor ORDER BY consultas_sin_responder DESC, id_asesor ASC LIMIT 10",
+      "resultado_esperado_nota": "Top 10 asesores ordenados por consultas sin responder con su tiempo promedio de respuesta en horas."
+    },
+    {
+      "id": "Q06",
+      "es_gerencia": false,
+      "dificultad": "baja",
+      "tablas_involucradas": ["fact_reclamo"],
+      "pregunta": "¿Cuántos reclamos abiertos (sin resolver) existen en total?",
+      "sql_referencia": "SELECT COUNT(*) AS reclamos_abiertos FROM {catalogo}.gold.fact_reclamo WHERE fecha_resolucion_sk IS NULL",
+      "resultado_esperado_nota": "Una única fila y columna con el conteo total de reclamos sin fecha de resolución."
+    },
+    {
+      "id": "Q07",
+      "es_gerencia": false,
+      "dificultad": "baja",
+      "tablas_involucradas": ["fact_reclamo", "dim_fecha"],
+      "pregunta": "¿Cuántos reclamos ingresaron por mes durante 2026?",
+      "sql_referencia": "SELECT f.anio, f.mes_numero, f.mes_nombre, COUNT(*) AS total_reclamos FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_fecha f ON r.fecha_reclamo_sk = f.fecha_sk WHERE f.anio = 2026 GROUP BY f.anio, f.mes_numero, f.mes_nombre ORDER BY f.mes_numero ASC LIMIT 12",
+      "resultado_esperado_nota": "Serie mensual ordenada cronológicamente de reclamos creados en 2026."
+    },
+    {
+      "id": "Q08",
+      "es_gerencia": false,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_reclamo", "dim_canal"],
+      "pregunta": "¿Cuántos reclamos ingresaron por cada canal y qué porcentaje ya fue resuelto?",
+      "sql_referencia": "SELECT COALESCE(c.canal, 'sin_canal') AS canal, COUNT(*) AS total_reclamos, ROUND(100.0 * SUM(CASE WHEN r.fecha_resolucion_sk IS NOT NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS porcentaje_resueltos FROM {catalogo}.gold.fact_reclamo r LEFT JOIN {catalogo}.gold.dim_canal c ON r.canal_sk = c.canal_sk GROUP BY COALESCE(c.canal, 'sin_canal') ORDER BY total_reclamos DESC, canal ASC LIMIT 50",
+      "resultado_esperado_nota": "Conteo total de reclamos y porcentaje resuelto por canal."
+    },
+    {
+      "id": "Q09",
+      "es_gerencia": false,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_reclamo", "dim_inmobiliaria"],
+      "pregunta": "¿Cuáles son las 5 provincias con mayor cantidad de reclamos abiertos?",
+      "sql_referencia": "SELECT COALESCE(i.provincia, 'sin_provincia') AS provincia, COUNT(*) AS reclamos_abiertos FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_inmobiliaria i ON r.inmobiliaria_sk = i.inmobiliaria_sk WHERE r.fecha_resolucion_sk IS NULL AND i.es_actual = true GROUP BY COALESCE(i.provincia, 'sin_provincia') ORDER BY reclamos_abiertos DESC, provincia ASC LIMIT 5",
+      "resultado_esperado_nota": "Top 5 provincias con más reclamos abiertos."
+    },
+    {
+      "id": "Q10",
+      "es_gerencia": false,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_consulta", "dim_fecha"],
+      "pregunta": "¿Cuántas consultas ingresaron en fin de semana frente a días de semana, y cuál fue el tiempo promedio hasta la primera respuesta en horas en cada grupo?",
+      "sql_referencia": "SELECT f.es_fin_de_semana, COUNT(*) AS total_consultas, ROUND(AVG(q.segundos_hasta_primera_respuesta / 3600.0), 2) AS tiempo_promedio_respuesta_horas FROM {catalogo}.gold.fact_consulta q JOIN {catalogo}.gold.dim_fecha f ON q.fecha_consulta_sk = f.fecha_sk GROUP BY f.es_fin_de_semana ORDER BY f.es_fin_de_semana ASC LIMIT 10",
+      "resultado_esperado_nota": "Dos filas (false y true) con volumen de consultas y tiempo medio de respuesta en horas."
+    },
+    {
+      "id": "Q11",
+      "es_gerencia": false,
+      "dificultad": "baja",
+      "tablas_involucradas": ["fact_consulta"],
+      "pregunta": "¿Cuántas consultas registró sistema_2025 versus sistema_2026, y qué porcentaje quedó sin responder en cada sistema?",
+      "sql_referencia": "SELECT sistema_origen, COUNT(*) AS total_consultas, ROUND(100.0 * SUM(CASE WHEN fecha_hora_primera_respuesta IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS porcentaje_sin_responder FROM {catalogo}.gold.fact_consulta GROUP BY sistema_origen ORDER BY sistema_origen ASC LIMIT 10",
+      "resultado_esperado_nota": "Dos filas (sistema_2025 y sistema_2026) con total de consultas y porcentaje sin respuesta."
+    },
+    {
+      "id": "Q12",
+      "es_gerencia": false,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_reclamo", "dim_inmobiliaria", "dim_fecha"],
+      "pregunta": "¿Cuántas inmobiliarias distintas dadas de baja habían tenido al menos un reclamo antes de su fecha de baja?",
+      "sql_referencia": "SELECT COUNT(DISTINCT i.id_inmobiliaria) AS inmobiliarias_baja_con_reclamo_previo FROM {catalogo}.gold.fact_reclamo r JOIN {catalogo}.gold.dim_inmobiliaria i ON r.inmobiliaria_sk = i.inmobiliaria_sk JOIN {catalogo}.gold.dim_fecha fr ON r.fecha_reclamo_sk = fr.fecha_sk WHERE i.es_actual = true AND i.fecha_baja IS NOT NULL AND fr.fecha <= i.fecha_baja",
+      "resultado_esperado_nota": "Un único entero con la cantidad de inmobiliarias distintas dadas de baja con reclamo previo."
+    },
+    {
+      "id": "Q13",
+      "es_gerencia": false,
+      "dificultad": "baja",
+      "tablas_involucradas": ["fact_consulta"],
+      "pregunta": "¿Cuáles son los sectores derivados con más consultas y cuál es su tiempo promedio hasta la primera respuesta en horas?",
+      "sql_referencia": "SELECT COALESCE(sector_derivado, 'sin_sector') AS sector_derivado, COUNT(*) AS total_consultas, ROUND(AVG(segundos_hasta_primera_respuesta / 3600.0), 2) AS tiempo_promedio_respuesta_horas FROM {catalogo}.gold.fact_consulta GROUP BY COALESCE(sector_derivado, 'sin_sector') ORDER BY total_consultas DESC, sector_derivado ASC LIMIT 20",
+      "resultado_esperado_nota": "Ranking de sectores derivados con volumen de consultas y tiempo promedio de respuesta en horas."
+    },
+    {
+      "id": "Q14",
+      "es_gerencia": false,
+      "dificultad": "alta",
+      "tablas_involucradas": ["dim_inmobiliaria", "fact_reclamo"],
+      "pregunta": "¿Cuál es la tarifa mensual promedio de las inmobiliarias activas que tienen al menos un reclamo abierto frente a las activas que no tienen reclamos abiertos?",
+      "sql_referencia": "WITH reclamos_abiertos_cuenta AS (SELECT DISTINCT inmobiliaria_sk FROM {catalogo}.gold.fact_reclamo WHERE fecha_resolucion_sk IS NULL AND inmobiliaria_sk IS NOT NULL) SELECT CASE WHEN ra.inmobiliaria_sk IS NOT NULL THEN true ELSE false END AS tiene_reclamo_abierto, COUNT(*) AS cantidad_cuentas_activas, ROUND(AVG(i.tarifa_mensual_ars), 2) AS tarifa_mensual_promedio_ars FROM {catalogo}.gold.dim_inmobiliaria i LEFT JOIN reclamos_abiertos_cuenta ra ON i.inmobiliaria_sk = ra.inmobiliaria_sk WHERE i.es_actual = true AND i.fecha_baja IS NULL GROUP BY CASE WHEN ra.inmobiliaria_sk IS NOT NULL THEN true ELSE false END ORDER BY tiene_reclamo_abierto DESC LIMIT 10",
+      "resultado_esperado_nota": "Dos filas (true y false) comparando cantidad de cuentas activas y tarifa mensual promedio."
+    },
+    {
+      "id": "Q15",
+      "es_gerencia": false,
+      "dificultad": "media",
+      "tablas_involucradas": ["fact_consulta", "dim_fecha"],
+      "pregunta": "¿Qué mes y año registró la mayor cantidad de consultas sin responder?",
+      "sql_referencia": "SELECT f.anio, f.mes_numero, f.mes_nombre, COUNT(*) AS consultas_sin_responder FROM {catalogo}.gold.fact_consulta q JOIN {catalogo}.gold.dim_fecha f ON q.fecha_consulta_sk = f.fecha_sk WHERE q.fecha_hora_primera_respuesta IS NULL GROUP BY f.anio, f.mes_numero, f.mes_nombre ORDER BY consultas_sin_responder DESC, f.anio ASC, f.mes_numero ASC LIMIT 1",
+      "resultado_esperado_nota": "Una única fila con anio, mes_numero, mes_nombre y el pico de consultas sin responder."
+    }
+  ]
+}

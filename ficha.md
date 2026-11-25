@@ -64,3 +64,30 @@ Tomamos como alcance inicial a **todas las inmobiliarias clientes del país**, t
 | Cambios de nombres, codificación o significado entre archivos mensuales. | Documentar el esquema por archivo, armonizarlo de forma explícita y conservar el origen de cada dato. |
 | Que reclamos y cuentas no se puedan vincular o haya valores inconsistentes. | Validar claves, duplicados y registros sin correspondencia antes de integrar fuentes. |
 | Definir una métrica sin conocer el costo de falsas alarmas y bajas no detectadas. | Validar con Cuentas y Retención cómo prioriza y qué errores son más costosos antes de elegir el criterio final. |
+
+
+## 9. Asistente de datos · Entrega 4 (Text-to-SQL y RAG)
+
+### Enfoque elegido y justificación (Enfoque Dual)
+
+Para la Entrega 4 implementamos un **enfoque dual y complementario (Text-to-SQL + RAG)**, diseñado no solo para responder las necesidades analíticas y cualitativas actuales de Cuentas y Retención, sino también para sentar las bases de las dos herramientas principales que integrará el agente autónomo de la **Entrega 5**:
+
+1. **Text-to-SQL sobre la Capa Gold (Datos Estructurados):**
+   - **Objetivo:** Permitir a los ejecutivos y líderes de retención formular consultas analíticas en lenguaje natural sobre el modelo dimensional estrella (`fact_reclamo`, `fact_consulta` y sus 5 dimensiones conformadas en Databricks Unity Catalog) sin requerir conocimiento de SQL, claves subrogadas (`*_sk`) ni sintaxis de uniones.
+   - **Valor para el negocio:** Responde preguntas cuantitativas operativas: cuentas activas en riesgo de baja, reclamos sin resolver, demoras de atención según prioridad, categorías críticas asociadas a bajas y rendimiento de asesores.
+
+2. **RAG sobre Reclamos y Protocolo de Retención (Datos No Estructurados y Normativos):**
+   - **Objetivo:** Recuperar semánticamente evidencia cualitativa de los textos de reclamos (`fact_reclamo.texto`, 5.285 registros) y contrastarla contra la normativa interna y acuerdos de nivel de servicio (SLAs) para guiar la acción del ejecutivo en las llamadas de retención.
+   - **Justificación metodológica y nota sobre datos sintéticos con IA:**
+     - El paquete original provisto para el laboratorio contenía tablas estructuradas y el campo de texto libre de reclamos, pero carecía de manuales normativos de retención con control de versiones.
+     - Amparados en la pauta de la consigna (*"Pueden sumar otros textos de su situación si los justifican"*), el equipo construyó el documento normativo [`docs/rag/protocolo_retencion.md`](file:///c:/Users/migue/OneDrive/Desktop/labintegrador-small-table/docs/rag/protocolo_retencion.md).
+     - **Aclaración explícita:** Este protocolo interno es una **suposición de trabajo sintetizada con asistencia de Inteligencia Artificial (IA)** por el equipo *Small-Table*. Incorpora dos versiones con control de vigencia temporal: **v1.0 (2025, Obsoleta/Derogada)** y **v2.0 (2026, Vigente)**.
+     - **Utilidad técnica:** Permite evaluar rigurosamente la capacidad del sistema RAG para filtrar por vigencia temporal (no aplicar SLAs ni descuentos derogados de 2025), responder sobre límites de bonificaciones por plan (Oro hasta 30%, Plata hasta 20%) y preparar al futuro agente de la Entrega 5 para recomendar cursos de acción comerciales concretos durante la preparación de la agenda matutina de llamadas.
+
+### Las 5 preguntas de la gerencia (Benchmark Text-to-SQL)
+
+1. ¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?
+2. ¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?
+3. ¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es la tarifa mensual promedio de esas cuentas?
+4. Para cada plan de inmobiliaria, ¿cuántas cuentas activas hay, cuántos reclamos abiertos acumulan y cuántas consultas de compradores recibieron?
+5. ¿Qué 10 asesores tienen más consultas sin responder y cuál es el tiempo promedio hasta la primera respuesta (en horas) en las que sí respondieron?
