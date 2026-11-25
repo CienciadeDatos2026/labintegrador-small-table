@@ -80,14 +80,52 @@ Para la Entrega 4 implementamos un **enfoque dual y complementario (Text-to-SQL 
    - **Objetivo:** Recuperar semánticamente evidencia cualitativa de los textos de reclamos (`fact_reclamo.texto`, 5.285 registros) y contrastarla contra la normativa interna y acuerdos de nivel de servicio (SLAs) para guiar la acción del ejecutivo en las llamadas de retención.
    - **Justificación metodológica y nota sobre datos sintéticos con IA:**
      - El paquete original provisto para el laboratorio contenía tablas estructuradas y el campo de texto libre de reclamos, pero carecía de manuales normativos de retención con control de versiones.
-     - Amparados en la pauta de la consigna (*"Pueden sumar otros textos de su situación si los justifican"*), el equipo construyó el documento normativo [`docs/rag/protocolo_retencion.md`](file:///c:/Users/migue/OneDrive/Desktop/labintegrador-small-table/docs/rag/protocolo_retencion.md).
+     - Amparados en la pauta de la consigna (*"Pueden sumar otros textos de su situación si los justifican"*), el equipo construyó el documento normativo [`docs/rag/protocolo_retencion.md`](docs/rag/protocolo_retencion.md) junto con su script generador reproducible ([`src/rag/generar_protocolo.py`](src/rag/generar_protocolo.py)) y lo integró en el pipeline Medallion (`src/medallion/` $\rightarrow$ `bronze.protocolo_retencion_raw` $\rightarrow$ `silver.protocolo_retencion` $\rightarrow$ `gold.corpus_protocolo_retencion`).
      - **Aclaración explícita:** Este protocolo interno es una **suposición de trabajo sintetizada con asistencia de Inteligencia Artificial (IA)** por el equipo *Small-Table*. Incorpora dos versiones con control de vigencia temporal: **v1.0 (2025, Obsoleta/Derogada)** y **v2.0 (2026, Vigente)**.
      - **Utilidad técnica:** Permite evaluar rigurosamente la capacidad del sistema RAG para filtrar por vigencia temporal (no aplicar SLAs ni descuentos derogados de 2025), responder sobre límites de bonificaciones por plan (Oro hasta 30%, Plata hasta 20%) y preparar al futuro agente de la Entrega 5 para recomendar cursos de acción comerciales concretos durante la preparación de la agenda matutina de llamadas.
+   - **Resultados y evaluación:** El detalle de arquitectura, métricas reales en Databricks y análisis de errores está documentado en [`asistente.md`](asistente.md).
 
-### Las 5 preguntas de la gerencia (Benchmark Text-to-SQL)
+### Conjunto de preguntas de prueba · Text-to-SQL (15 preguntas)
 
-1. ¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?
-2. ¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?
-3. ¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es la tarifa mensual promedio de esas cuentas?
-4. Para cada plan de inmobiliaria, ¿cuántas cuentas activas hay, cuántos reclamos abiertos acumulan y cuántas consultas de compradores recibieron?
-5. ¿Qué 10 asesores tienen más consultas sin responder y cuál es el tiempo promedio hasta la primera respuesta (en horas) en las que sí respondieron?
+**Las 5 preguntas de la gerencia (`Q01`–`Q05`):**
+
+1. **Q01:** ¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?
+2. **Q02:** ¿Cuál es la demora promedio en días para resolver un reclamo según la prioridad asignada por Soporte y cuántos reclamos siguen abiertos en cada prioridad?
+3. **Q03:** ¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es la tarifa mensual promedio de esas cuentas?
+4. **Q04:** Para cada plan de inmobiliaria, ¿cuántas cuentas activas hay, cuántos reclamos abiertos acumulan y cuántas consultas de compradores recibieron?
+5. **Q05:** ¿Qué 10 asesores tienen más consultas sin responder y cuál es el tiempo promedio hasta la primera respuesta (en horas) en las que sí respondieron?
+
+**Preguntas operativas y analíticas adicionales (`Q06`–`Q15`, con SQL de referencia en [`docs/e4/preguntas_sql.json`](docs/e4/preguntas_sql.json)):**
+
+6. **Q06:** ¿Cuántos reclamos abiertos (sin resolver) existen en total?
+7. **Q07:** ¿Cuántos reclamos ingresaron por mes durante 2026?
+8. **Q08:** ¿Cuántos reclamos ingresaron por cada canal y qué porcentaje ya fue resuelto?
+9. **Q09:** ¿Cuáles son las 5 provincias con mayor cantidad de reclamos abiertos?
+10. **Q10:** ¿Cuántas consultas ingresaron en fin de semana frente a días de semana, y cuál fue el tiempo promedio hasta la primera respuesta en horas en cada grupo?
+11. **Q11:** ¿Cuántas consultas registró `sistema_2025` versus `sistema_2026`, y qué porcentaje quedó sin responder en cada sistema?
+12. **Q12:** ¿Cuántas inmobiliarias distintas dadas de baja habían tenido al menos un reclamo antes de su fecha de baja?
+13. **Q13:** ¿Cuáles son los sectores derivados con más consultas y cuál es su tiempo promedio hasta la primera respuesta en horas?
+14. **Q14:** ¿Cuál es la tarifa mensual promedio de las inmobiliarias activas que tienen al menos un reclamo abierto frente a las activas que no tienen reclamos abiertos?
+15. **Q15:** ¿Qué mes y año registró la mayor cantidad de consultas sin responder?
+
+### Conjunto de preguntas de prueba · RAG (12 preguntas)
+
+Definidas con ground truth, filtros de vigencia y expectativas en [`docs/e4/preguntas_rag.json`](docs/e4/preguntas_rag.json):
+
+**10 preguntas con respuesta en el corpus (`R01`–`R10`):**
+
+1. **R01 (Política vigente · SLA):** ¿Cuál es el tiempo máximo vigente para el primer contacto ante un reclamo de prioridad Urgente?
+2. **R02 (Política vigente · Plan Oro):** ¿Qué descuento máximo y cuántos avisos destacados bonificados puedo ofrecerle a una inmobiliaria del Plan Oro?
+3. **R03 (Política vigente · Plan Plata):** ¿Cuáles son los beneficios de retención autorizados para una cuenta del Plan Plata?
+4. **R04 (Política vigente · Llamadas):** ¿Cuántas llamadas matutinas de calidad tiene como capacidad diaria cada ejecutivo y en qué orden debe intentar el contacto?
+5. **R05 (Política vigente · Facturación):** Si una inmobiliaria reclama por aumentos tarifarios o sobrefacturación, ¿se puede congelar la tarifa o devolver dinero a su cuenta bancaria?
+6. **R06 (Política vigente · Escalamiento):** ¿Cuándo debe escalarse un reclamo al Nivel 2 (Coordinador) o al Nivel 3 (Gerencia Comercial)?
+7. **R07 (Vigencia histórica · v1.0):** ¿Cuál era el SLA histórico para reclamos urgentes en la versión 1.0 derogada de 2025?
+8. **R08 (Vigencia histórica · v1.0):** ¿Qué restricciones de compensación y canales de contacto existían en la política obsoleta v1.0 de 2025?
+9. **R09 (Política vigente · Plan Bronce):** ¿Qué beneficio tengo autorizado para una inmobiliaria del Plan Bronce con fallas técnicas reiteradas?
+10. **R10 (Reclamos Gold · Semántico):** Buscá reclamos de inmobiliarias que mencionen problemas de facturación, cobros indebidos o errores en la factura.
+
+**2 preguntas negativas para evaluar abstención (`R11`–`R12`):**
+
+11. **R11 (Fuera de corpus):** ¿Cuál es el salario bruto mensual y el bono anual de los ejecutivos de Cuentas y Retención de Properati?
+12. **R12 (Fuera de alcance/país):** ¿Qué comisión inmobiliaria y qué impuesto municipal aplica Properati para la venta de campos rurales en Uruguay?
