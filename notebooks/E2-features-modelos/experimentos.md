@@ -4,7 +4,7 @@
 
 **Hipótesis de aplicación:** la actividad reciente de reclamos y consultas contiene señales asociadas a una baja en los 30 días siguientes y permite ordenar mejor una lista acotada de cuentas.
 
-**Línea base:** regla propuesta (no confirmada como práctica actual) que ordena por número de reclamos en los últimos 30 días.
+**Referencias previas a los modelos completos:** (1) regla propuesta, no confirmada como práctica actual, que ordena por número de reclamos en los últimos 30 días; y (2) regresión logística simple con una sola variable (`log1p_reclamos_30d`), que aprende una probabilidad de baja a partir del volumen reciente de reclamos. La imputación y el escalado del modelo se ajustan solo con entrenamiento.
 
 **Unidad / etiqueta:** inmobiliaria activa por día de corte; baja dentro de los siguientes 30 días. Los cortes sin seguimiento completo no reciben etiqueta.
 
@@ -21,6 +21,7 @@ Los resultados numéricos dependen de la ejecución sobre las tablas Silver real
 | Experimento / hipótesis | Cambio respecto a la regla | Validación temporal | Decisión |
 | --- | --- | --- | --- |
 | Regla de actividad: cuentas con más reclamos en 30 días concentran más bajas próximas. | Ranking por `reclamos_30d`. | Ejecutar notebook; completar precision@10, recall@10, días/casos. | Pendiente de resultados. |
+| Modelo simple: el volumen de reclamos recientes permite aprender un ranking de riesgo mejor que la regla directa. | Regresión logística con `log1p_reclamos_30d` solamente; misma partición temporal y mismo k. | Ejecutar notebook; completar precision@10, recall@10, días/casos. | Pendiente de resultados. |
 | Regresión logística: recencia, volumen y antigüedad aportan señal combinada. | Siete variables temporales; imputación mediana y escalado aprendidos en train. | Ejecutar notebook; completar precision@10, recall@10, días/casos. | Pendiente de resultados. |
 | Random Forest: las interacciones no lineales de las mismas señales mejoran el ranking. | Misma partición y variables que la regresión logística; familia basada en árboles. | Ejecutar notebook; completar precision@10, recall@10, días/casos. | Pendiente de resultados. |
 

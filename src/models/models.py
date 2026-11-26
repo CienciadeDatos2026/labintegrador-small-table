@@ -77,10 +77,11 @@ def metrics_at_k(scored, score_col, k=10):
     return summary, daily, top
 
 
-def _pipeline(model_name):
-    imputed = [f"{name}_imputed" for name in FEATURES]
+def _pipeline(model_name, input_features=None):
+    input_features = tuple(input_features or FEATURES)
+    imputed = [f"{name}_imputed" for name in input_features]
     stages = [
-        Imputer(inputCols=list(FEATURES), outputCols=imputed, strategy="median"),
+        Imputer(inputCols=list(input_features), outputCols=imputed, strategy="median"),
         VectorAssembler(inputCols=imputed, outputCol="features_raw", handleInvalid="error"),
     ]
     if model_name == "logistic_regression":
@@ -98,13 +99,29 @@ def _pipeline(model_name):
 
 
 def run_comparison(train, validation, k=10):
-    """Evalúa la regla propuesta y dos familias ML sobre el mismo bloque temporal."""
+    """Evalúa regla, modelo ML simple y dos familias ML sobre el mismo bloque temporal."""
     results = {}
     baseline = validation.withColumn("score_regla", F.col("reclamos_30d").cast("double"))
     baseline_metrics, baseline_daily, baseline_top = metrics_at_k(baseline, "score_regla", k)
     results["regla_reclamos_30d"] = {
         "metrics": baseline_metrics, "daily": baseline_daily, "top_k": baseline_top,
         "predictions": baseline,
+    }
+
+    # Referencia de ML simple solicitada por E2: aprende una probabilidad usando
+    # solamente el volumen de reclamos recientes. El Imputer y el escalado se
+    # ajustan dentro del Pipeline, únicamente con el conjunto de entrenamiento.
+    simple_features = ("log1p_reclamos_30d",)
+    simple_model = _pipeline("logistic_regression", input_features=simple_features).fit(train)
+    simple_predictions = simple_model.transform(validation).withColumn(
+        "score_modelo", vector_to_array("probability")[1]
+    )
+    simple_metrics, simple_daily, simple_top = metrics_at_k(
+        simple_predictions, "score_modelo", k
+    )
+    results["logistic_regression_simple_reclamos_30d"] = {
+        "metrics": simple_metrics, "daily": simple_daily, "top_k": simple_top,
+        "predictions": simple_predictions, "model": simple_model,
     }
 
     for name in ("logistic_regression", "random_forest"):

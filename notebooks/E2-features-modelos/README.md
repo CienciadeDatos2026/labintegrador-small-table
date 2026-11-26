@@ -31,12 +31,13 @@ La fuente local de reclamos empieza el 10-abr-2025 y la de consultas el 01-oct-2
 
 ## Línea base y modelos
 
-No se documentó una regla operativa actual de priorización en el escenario. Por eso, el notebook declara como **regla de referencia propuesta**, no como práctica vigente, ordenar por cantidad de reclamos en los últimos 30 días. Se compara con:
+No se documentó una regla operativa actual de priorización en el escenario. Por eso, el notebook declara como **regla de referencia propuesta**, no como práctica vigente, ordenar por cantidad de reclamos en los últimos 30 días. Además, incluye un **modelo simple de ML** (regresión logística con solo `log1p_reclamos_30d`) como referencia aprendida. Ambos se comparan con:
 
-1. Regresión logística, con imputación mediana y escalado.
-2. Random Forest, con imputación mediana y variables sin escalado.
+1. Regresión logística simple, con una variable, imputación mediana y escalado.
+2. Regresión logística completa, con siete variables, imputación mediana y escalado.
+3. Random Forest, con siete variables, imputación mediana y variables sin escalado.
 
-Los métodos usan las mismas fechas y el mismo ranking top-k. El bloque final de fechas maduras se reserva como validación temporal, y se requieren al menos 30 días previos para entrenamiento. Se deja un embargo del horizonte de etiqueta para impedir que las bajas futuras usadas en entrenamiento se solapen con validación.
+Todos los métodos usan las mismas fechas y el mismo ranking top-k. El bloque final de fechas maduras se reserva como validación temporal, y se requieren al menos 30 días previos para entrenamiento. Se deja un embargo del horizonte de etiqueta para impedir que las bajas futuras usadas en entrenamiento se solapen con validación.
 
 ## Métricas
 
