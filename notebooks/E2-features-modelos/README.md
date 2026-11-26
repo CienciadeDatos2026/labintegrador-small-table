@@ -4,7 +4,7 @@
 
 La solución propuesta es una agenda diaria de inmobiliarias para revisión por Cuentas y Retención. Ordena cuentas por una estimación de baja registrada en los siguientes 30 días. Es una señal para decidir qué revisar, no una afirmación de que la cuenta vaya a irse ni una definición de urgencia del reclamo.
 
-La unidad de modelado es una inmobiliaria activa por fecha de corte diaria. La tabla se genera desde Silver porque E2 permite usar Gold o Silver y las ventanas de eventos se construyen directamente con sus fechas. 
+La unidad de modelado es una inmobiliaria activa por fecha de corte diaria. La tabla se genera desde Silver porque y las ventanas de eventos se construyen directamente con sus fechas. 
 
 ## Fuentes y etiqueta
 
