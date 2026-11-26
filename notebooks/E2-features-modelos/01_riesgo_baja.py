@@ -16,6 +16,15 @@
 # MAGIC de eventos; consultas tiene menos historia que reclamos.
 
 # COMMAND ----------
+# MAGIC %md
+# MAGIC ## 1. Preparar la ejecución
+# MAGIC Esta celda importa las funciones de E2 desde `src`, configura los parámetros
+# MAGIC del análisis y muestra el catálogo y las variables predictoras. El widget de
+# MAGIC fin de observación debe completarse con la última fecha hasta la que el paquete
+# MAGIC de datos esté completo; si queda vacío, se usará una aproximación que se marcará
+# MAGIC en el diagnóstico.
+
+# COMMAND ----------
 
 from pathlib import Path
 import sys
@@ -58,6 +67,15 @@ print(f"Catálogo: {catalogo}")
 print(f"Variables de modelo: {', '.join(FEATURES)}")
 
 # COMMAND ----------
+# MAGIC %md
+# MAGIC ## 2. Construir el panel y revisar la cobertura
+# MAGIC Se arma una fila por inmobiliaria activa y fecha de corte. A partir de Silver
+# MAGIC se calculan las variables históricas y la etiqueta de baja a 30 días. Esta celda
+# MAGIC informa el período observado y muestra, por fecha, cuántas cuentas están activas,
+# MAGIC cuántas bajas futuras se observan y qué etiquetas todavía no maduraron. Revisá
+# MAGIC el fin de observación antes de interpretar métricas.
+
+# COMMAND ----------
 
 panel, diagnostico = build_daily_panel(
     spark,
@@ -80,6 +98,17 @@ display(
         F.sum(F.when(F.col("label_baja_30d").isNull(), 1).otherwise(0)).alias("etiquetas_no_maduras"),
     ).orderBy("corte")
 )
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ## 3. Separar pasado y futuro, comparar métodos y analizar errores
+# MAGIC Se reserva el bloque temporal final para validación y se deja un embargo del
+# MAGIC horizonte de predicción entre entrenamiento y validación. Si hay datos suficientes,
+# MAGIC se comparan la regla de reclamos recientes, la regresión logística simple, la
+# MAGIC regresión logística completa y el Random Forest usando el mismo top-k. Luego se
+# MAGIC muestran las métricas, ejemplos de errores y resultados por provincia. La selección
+# MAGIC del mejor modelo por recall es provisional y debe leerse junto con precision y el
+# MAGIC costo operativo de cada tipo de error.
 
 # COMMAND ----------
 
