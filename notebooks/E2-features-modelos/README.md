@@ -1,10 +1,10 @@
 # Entrega 2 · Features y modelos
 
-## Aplicación
+## Solución
 
-La aplicación propuesta es una agenda diaria de inmobiliarias para revisión por Cuentas y Retención. Ordena cuentas por una estimación de baja registrada en los siguientes 30 días. Es una señal para decidir qué revisar, no una afirmación de que la cuenta vaya a irse ni una definición de urgencia del reclamo.
+La solución propuesta es una agenda diaria de inmobiliarias para revisión por Cuentas y Retención. Ordena cuentas por una estimación de baja registrada en los siguientes 30 días. Es una señal para decidir qué revisar, no una afirmación de que la cuenta vaya a irse ni una definición de urgencia del reclamo.
 
-La unidad de modelado es una inmobiliaria activa por fecha de corte diaria. La tabla se genera desde Silver porque E2 permite usar Gold o Silver y las ventanas de eventos se construyen directamente con sus fechas. No se escribe ni modifica ninguna tabla de Medallion.
+La unidad de modelado es una inmobiliaria activa por fecha de corte diaria. La tabla se genera desde Silver porque E2 permite usar Gold o Silver y las ventanas de eventos se construyen directamente con sus fechas. 
 
 ## Fuentes y etiqueta
 
@@ -15,23 +15,27 @@ La unidad de modelado es una inmobiliaria activa por fecha de corte diaria. La t
 
 El fin de observación debe ser la fecha hasta la que se sabe que el extracto está completo. El parámetro `fecha_fin_observacion` permite fijarla. Si se deja vacío, el notebook usa el máximo evento observado como aproximación y lo marca como limitación; las métricas no deben presentarse como definitivas hasta confirmar esa fecha.
 
-## Feature engineering
+## Feature Engineering
 
-Las variables se calculan con eventos fechados hasta el día de corte:
+Las variables se calculan con eventos fechados hasta el día de corte. Cada grupo de variables responde a una hipótesis sobre señales que Cuentas y Retención podría usar para ordenar su revisión:
 
-- reclamos y consultas en ventanas móviles de 30 y 90 días;
-- días desde el último reclamo y la última consulta;
-- antigüedad de la cuenta en meses al corte;
-- transformación `log1p` de conteos para reducir asimetría;
-- imputación por mediana de valores de recencia ausentes, ajustada solo con entrenamiento.
+| Decisión de feature engineering | Transformación implementada | Justificación para esta situación |
+| --- | --- | --- |
+| Variables temporales | Conteos de reclamos y consultas en ventanas móviles de 30 y 90 días; días desde el último reclamo y desde la última consulta; antigüedad de la cuenta en meses al corte. | El volumen en 30 días representa tensión o actividad reciente; compararlo con 90 días ayuda a distinguir un pico reciente de una acumulación sostenida. La recencia señala si la interacción es actual o distante. La antigüedad aporta contexto: el mismo volumen puede tener distinto significado en una cuenta nueva y en una de larga trayectoria. Las ventanas terminan en el corte y no incluyen eventos futuros. |
+| Transformación de conteos | Aplicación de `log1p` a los conteos de reclamos y consultas de 30 y 90 días. | Los conteos pueden concentrarse en valores bajos y tener unos pocos valores muy altos. `log1p` conserva el orden y la información de cero, pero reduce el peso de valores extremos para que unas pocas cuentas con mucha actividad no dominen el ajuste de la regresión logística. Se conservan también los conteos originales para interpretar y ordenar la regla de referencia. |
+| Imputación de recencia | Imputación por mediana de los días desde el último reclamo o consulta cuando no existe un evento previo observable; la mediana se aprende dentro del pipeline usando únicamente el entrenamiento. | Si no hubo eventos anteriores, la recencia queda indefinida, no equivale a cero días. La mediana permite que los modelos acepten esas filas sin usar información de validación para preparar el entrenamiento. La ausencia de actividad también queda reflejada en los conteos, que valen cero cuando la cobertura de la ventana está confirmada. |
 
-Estas recetas corresponden a agregación temporal, variables de fecha, transformación de variables numéricas e imputación. No se usan la fecha de baja, la fecha de resolución, los tiempos finales de atención, prioridad de Soporte, plan ni tarifa como predictores.
+No se codifican variables categóricas ni se discretizan variables numéricas: las variables predictoras elegidas son numéricas y ya representan volumen, recencia y antigüedad, y no hay una hipótesis de negocio que justifique convertirlas en categorías o intervalos. Tampoco se recortan conteos altos: pueden representar una secuencia real de reclamos relevante para retención, y `log1p` reduce su asimetría sin borrar esa señal. Si la exploración o los errores muestran que estas decisiones perjudican el ranking, se pueden evaluar como experimentos separados y registrar el resultado, no agregarlas sin medir.
 
-La fuente local de reclamos empieza el 10-abr-2025 y la de consultas el 01-oct-2025. Para no convertir períodos sin archivo de consultas en ceros ni usar ventanas parciales, el panel comienza cuando ambas fuentes tienen 90 días observados (29-dic-2025 en el paquete actual); en cuentas dadas de alta después, comienza en su fecha de alta. Por esta decisión, E2 no modela el tramo inicial anterior a esa cobertura común.
+La transformación y la imputación son parte de la preparación del modelo y se ajustan con entrenamiento cuando corresponde. La regla de referencia usa el conteo original de reclamos de 30 días, sin imputación, pues un conteo ausente por evento no observado se trata como cero solo dentro del período de cobertura confirmado.
+
+No se usan la fecha de baja, la fecha de resolución, los tiempos finales de atención, prioridad de Soporte, plan ni tarifa como predictores. La baja se utiliza únicamente para construir la etiqueta futura. Plan y tarifa se excluyen porque las tablas disponibles no informan sus fechas históricas de vigencia.
+
+La fuente local de reclamos empieza el 10-abr-2025 y la de consultas el 01-oct-2025. Para no convertir períodos sin archivo de consultas en ceros ni usar ventanas parciales, el panel comienza cuando ambas fuentes tienen 90 días observados (29-dic-2025 en el paquete actual); en cuentas dadas de alta después, comienza en su fecha de alta. Por esta decisión no se modela el tramo inicial anterior a esa cobertura común.
 
 ## Línea base y modelos
 
-No se documentó una regla operativa actual de priorización en el escenario. Por eso, el notebook declara como **regla de referencia propuesta**, no como práctica vigente, ordenar por cantidad de reclamos en los últimos 30 días. Además, incluye un **modelo simple de ML** (regresión logística con solo `log1p_reclamos_30d`) como referencia aprendida. Ambos se comparan con:
+No se documentó una regla operativa actual de priorización en el escenario. Por eso, se utiliza como **regla de referencia propuesta**, no como práctica vigente, ordenar por cantidad de reclamos en los últimos 30 días. Además, incluye un **modelo simple de ML** (regresión logística con solo `log1p_reclamos_30d`) como referencia aprendida. Ambos se comparan con:
 
 1. Regresión logística simple, con una variable, imputación mediana y escalado.
 2. Regresión logística completa, con siete variables, imputación mediana y escalado.
