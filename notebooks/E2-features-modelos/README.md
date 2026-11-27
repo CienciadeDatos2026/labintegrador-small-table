@@ -41,14 +41,14 @@ No se documentó una regla operativa actual de priorización en el escenario. Po
 2. Regresión logística completa, con siete variables, imputación mediana y escalado.
 3. Random Forest, con siete variables, imputación mediana y variables sin escalado.
 
-Todos los métodos usan las mismas fechas y el mismo ranking top-k. El bloque final de fechas maduras se reserva como validación temporal, y se requieren al menos 30 días previos para entrenamiento. Se deja un embargo del horizonte de etiqueta para impedir que las bajas futuras usadas en entrenamiento se solapen con validación.
+Todos los métodos usan las mismas fechas y el mismo ranking top-k. En la corrida documentada, el entrenamiento cubrió 125 días hasta el 02-may-2026; se dejó un embargo de 30 días (03-may a 01-jun) y se validó con los 30 cortes del 02-jun al 01-jul-2026. El embargo corresponde al horizonte de la etiqueta y evita que las ventanas futuras de las etiquetas de entrenamiento se solapen con la validación.
 
 ## Métricas
 
-- `precision@k` macro diaria: fracción de las primeras k cuentas que registran una baja dentro del horizonte.
-- `recall@k` macro en días con bajas: fracción de bajas observadas que entran en esas primeras k.
+- `precision@k` macro diaria: promedio, por fecha, de la fracción de las primeras k cuentas que registran una baja dentro del horizonte.
+- `recall@k` macro diaria: promedio entre las fechas con bajas de la fracción de bajas observadas que entran en esas primeras k.
 
-Se usa k=10 como agenda diaria de demostración, conforme a las diez llamadas por ejecutivo mencionadas en la situación. No representa la capacidad total del equipo, cuyo número de ejecutivos no está especificado. Ambas métricas deben reportarse porque hay un costo tanto por falsas alarmas como por bajas no detectadas.
+Se usa k=10 como agenda diaria experimental, tomando como referencia las diez llamadas por día que menciona un ejecutivo en la situación. La implementación genera diez recomendaciones por fecha para el ranking global evaluado; no distribuye las cuentas entre ejecutivos ni representa la capacidad total del equipo. Elegimos `recall@10` como criterio inicial porque una baja no priorizada puede significar perder una suscripción; `precision@10` funciona como control porque una falsa alarma consume un lugar de la agenda y tiempo de contacto. Como no contamos con importes de suscripciones, costos de llamadas/ofertas ni capacidad total confirmada, no podemos afirmar que este balance sea el óptimo económico. El modelo ganador y el top 10 son provisionales hasta conversar esos valores con el área.
 
 ## Cómo ejecutar
 

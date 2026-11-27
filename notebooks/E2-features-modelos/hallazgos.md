@@ -6,7 +6,7 @@ En esta entrega probamos si la información histórica ayuda a ordenar qué inmo
 
 ## Qué encontramos
 
-Evaluamos cuatro alternativas sobre las mismas 30 fechas posteriores, usando el historial anterior para entrenar. La cobertura del paquete llega hasta el 31-jul-2026, según su documentación. La lista de evaluación contiene diez cuentas por fecha.
+Evaluamos cuatro alternativas sobre las mismas 30 fechas posteriores, usando el historial anterior para entrenar. El entrenamiento cubrió 125 días hasta el 02-may-2026; dejamos 30 días de embargo (03-may al 01-jun) y validamos del 02-jun al 01-jul-2026. La cobertura del paquete llega hasta el 31-jul-2026, según su documentación. La lista evaluada contiene diez cuentas por fecha; es un límite experimental inspirado en la referencia de diez llamadas diarias de un ejecutivo, no una capacidad confirmada para todo el equipo.
 
 | Método | Precisión@10 media por día | Recall@10 medio por día |
 | --- | ---: | ---: |
@@ -21,6 +21,6 @@ Esto respalda parcialmente nuestra hipótesis: combinar reclamos, consultas, rec
 
 ## Qué recomendamos y qué falta saber
 
-Usar Random Forest como **referencia experimental** para ordenar una agenda acotada de revisión, junto con el criterio del ejecutivo. No recomendamos automatizar llamadas, ofertas ni decisiones de retención a partir del puntaje. El equipo debe decidir el límite de llamadas y cómo ponderar una falsa alarma frente a una baja no detectada: todavía no contamos con costos monetarios ni capacidad total confirmada.
+Usar Random Forest como **referencia experimental** para ordenar una agenda acotada de revisión, junto con el criterio del ejecutivo. Priorizamos `recall@10` porque una baja que no se detecta puede implicar perder una suscripción; observamos `precision@10` para vigilar cuántos lugares de la agenda consumen cuentas que no registran una baja. No recomendamos automatizar llamadas, ofertas ni decisiones de retención a partir del puntaje. Todavía no conocemos los costos monetarios por plan, el costo de contacto u oferta ni la capacidad diaria total; por eso, no podemos afirmar que este balance ni el top 10 sean óptimos para el área.
 
 Los resultados corresponden a una validación temporal de 30 días del paquete disponible. `precision@10` y `recall@10` son promedios diarios: una misma inmobiliaria puede aparecer en varios cortes, así que no representan cuentas únicas acumuladas. Evalúan el orden de la lista; no verificamos si los puntajes representan probabilidades calibradas. Provincia se revisó como segmento, pero varias provincias tienen muy pocas cuentas únicas recomendadas, por lo que no alcanza para concluir que el modelo funcione mejor en una zona. El plan y la tarifa no se incorporaron porque las fuentes no informan sus fechas históricas de vigencia. Por último, estos datos muestran asociaciones y no permiten afirmar que un reclamo o una llamada causen una baja o la eviten.
