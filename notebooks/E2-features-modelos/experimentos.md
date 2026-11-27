@@ -16,7 +16,7 @@
 
 ## Registro
 
-Los resultados numéricos dependen de la ejecución sobre las tablas Silver reales en Databricks y se deben completar con la salida del notebook `01_riesgo_baja.py`. No se incluyen valores estimados ni fabricados.
+Los resultados numéricos dependen de la ejecución sobre las tablas Silver reales en Databricks y se deben completar con la salida del notebook `riesgo_baja.py`. No se incluyen valores estimados ni fabricados.
 
 | Experimento / hipótesis | Cambio respecto a la regla | Validación temporal | Decisión |
 | --- | --- | --- | --- |

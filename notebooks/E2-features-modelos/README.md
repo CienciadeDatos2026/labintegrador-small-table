@@ -53,7 +53,7 @@ Se usa k=10 como agenda diaria de demostración, conforme a las diez llamadas po
 ## Cómo ejecutar
 
 1. Confirmar que las tablas Silver de E1 estén actualizadas en el catálogo de Databricks.
-2. Abrir `01_riesgo_baja.py` y ejecutarlo como workflow desde la extensión Databricks.
+2. Abrir `riesgo_baja.py` y ejecutarlo como workflow desde la extensión Databricks.
 3. Informar el catálogo si no coincide con el actual.
 4. Completar `fecha_fin_observacion` con la fecha de cobertura comprobada del paquete; dejar vacío activa el modo diagnóstico aproximado.
 5. Revisar la viabilidad temporal, métricas, errores y segmentos que imprime el notebook.

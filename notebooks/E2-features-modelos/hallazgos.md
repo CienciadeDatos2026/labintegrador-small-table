@@ -1,6 +1,6 @@
 # E2 · Resumen para Cuentas y Retención
 
-> **Estado:** plantilla pendiente de completar después de ejecutar `01_riesgo_baja.py` en Databricks con una fecha de fin de observación confirmada. No se inventan resultados antes de medirlos.
+> **Estado:** plantilla pendiente de completar después de ejecutar `riesgo_baja.py` en Databricks con una fecha de fin de observación confirmada. No se inventan resultados antes de medirlos.
 
 ## Qué decisión apoya
 
