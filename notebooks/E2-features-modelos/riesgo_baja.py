@@ -1,15 +1,14 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # E2 · Priorización de inmobiliarias por riesgo de baja
+# MAGIC # Priorización de inmobiliarias por riesgo de baja
 # MAGIC 
-# MAGIC Aplicación: ayudar a Cuentas y Retención a ordenar una agenda de revisión.
+# MAGIC La idea es ayudar a Cuentas y Retención a ordenar una agenda de revisión.
 # MAGIC La unidad es una inmobiliaria por día de corte. La etiqueta indica una baja
 # MAGIC observada en los 30 días siguientes. La prioridad de Soporte no se usa como
 # MAGIC verdad de terreno porque la situación dice que no mide la urgencia de forma
 # MAGIC confiable. El modelo es una señal para revisión humana, no una certeza.
 # MAGIC 
-# MAGIC El notebook parte de Silver para construir ventanas temporales. No modifica
-# MAGIC ni escribe tablas Medallion. El bloque temporal final se reserva para validar;
+# MAGIC El notebook parte de Silver para construir ventanas temporales.  El bloque temporal final se reserva para validar;
 # MAGIC se deja un embargo de 30 días entre entrenamiento y validación para que las
 # MAGIC etiquetas del entrenamiento no miren el período de validación. Las fechas de
 # MAGIC corte empiezan una vez que hay 90 días completos observados en ambas fuentes
@@ -18,7 +17,7 @@
 # COMMAND ----------
 # MAGIC %md
 # MAGIC ## 1. Preparar la ejecución
-# MAGIC Esta celda importa las funciones de E2 desde `src`, configura los parámetros
+# MAGIC Esta celda importa las funciones desde `src`, configura los parámetros
 # MAGIC del análisis y muestra el catálogo y las variables predictoras. El widget de
 # MAGIC fin de observación debe completarse con la última fecha hasta la que el paquete
 # MAGIC de datos esté completo; si queda vacío, se usará una aproximación que se marcará
