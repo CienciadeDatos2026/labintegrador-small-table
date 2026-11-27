@@ -152,7 +152,9 @@ else:
     print("Errores de ranking en validación (hasta cinco ejemplos; revisar cada caso antes de describirlo):")
     display(ranking_errors(comparacion[mejor]["predictions"], "score_modelo", k=k, limit=5))
 
-    print("Errores por provincia en las cuentas que entraron al top-k diario; provincia es descriptiva, no predictora:")
+    print(f"Cobertura por provincia del top {k} general de cada día:")
+    print("Recall por provincia = bajas capturadas / bajas observadas, sumando los cortes de validación.")
+    print("Una inmobiliaria puede aparecer en varios cortes. Si no hubo bajas observadas, el recall queda vacío.")
     display(segment_summary(comparacion[mejor]["predictions"], "score_modelo", "provincia", k=k))
 
     # Vista de salida para la agenda en el último corte observable. Los datos del

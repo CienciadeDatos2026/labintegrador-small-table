@@ -87,6 +87,7 @@ def build_daily_panel(spark, catalog, observation_end=None, horizon_days=30):
             "construir las variables de actividad de E2."
         )
     event_start = max(claim_bounds["inicio"], query_bounds["inicio"])
+    history_start = min(claim_bounds["inicio"], query_bounds["inicio"])
     # Ambas fuentes deben tener cobertura completa para la ventana más larga.
     # La ventana de 90 días incluye el corte y los 89 días anteriores.
     panel_start = event_start + timedelta(days=89)
@@ -106,10 +107,10 @@ def build_daily_panel(spark, catalog, observation_end=None, horizon_days=30):
     ).withColumnRenamed("fecha_evento", "fecha")
 
     end_lit = F.lit(end_date).cast("date")
-    start_lit = F.lit(panel_start).cast("date")
+    history_start_lit = F.lit(history_start).cast("date")
     timeline = (
         accounts.filter(F.col("fecha_alta") <= end_lit)
-        .withColumn("inicio_cuenta", F.greatest(F.col("fecha_alta"), start_lit))
+        .withColumn("inicio_cuenta", F.greatest(F.col("fecha_alta"), history_start_lit))
         .withColumn("corte", F.explode(F.sequence(
             F.col("inicio_cuenta"), end_lit, F.expr("interval 1 day")
         )))
@@ -153,8 +154,9 @@ def build_daily_panel(spark, catalog, observation_end=None, horizon_days=30):
         .withColumn("log1p_consultas_90d", F.log1p("consultas_90d"))
     )
 
+    # El historial anterior alimenta las ventanas y la recencia, sin crear cortes del panel.
     panel = (
-        history.filter((F.col("fecha_alta") <= F.col("corte")) &
+        history.filter((F.col("corte") >= F.lit(panel_start).cast("date")) &
                        (F.col("fecha_baja").isNull() | (F.col("fecha_baja") > F.col("corte"))))
         .withColumn(
             "label_baja_30d",

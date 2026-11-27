@@ -46,12 +46,15 @@ def temporal_split(panel, horizon_days=30, validation_days=30, min_train_days=30
     return train, validation, info
 
 
-def _top_k_by_day(scored, score_col, k):
+def _rank_by_day(scored, score_col):
     ordering = [F.col(score_col).desc(), F.col("reclamos_30d").desc(),
                 F.col("id_inmobiliaria").asc()]
     w = Window.partitionBy("corte").orderBy(*ordering)
-    ranked = scored.withColumn("puesto", F.row_number().over(w))
-    return ranked.filter(F.col("puesto") <= k)
+    return scored.withColumn("puesto", F.row_number().over(w))
+
+
+def _top_k_by_day(scored, score_col, k):
+    return _rank_by_day(scored, score_col).filter(F.col("puesto") <= k)
 
 
 def metrics_at_k(scored, score_col, k=10):
@@ -138,14 +141,27 @@ def run_comparison(train, validation, k=10):
 
 
 def segment_summary(scored, score_col, segment_col="provincia", k=10):
-    """Muestra captura y falsas alarmas en el top-k diario por segmento."""
-    top = _top_k_by_day(scored, score_col, k)
-    return top.groupBy(segment_col).agg(
-        F.count("*").alias("cuentas_recomendadas"),
-        F.sum("label_baja_30d").alias("bajas_capturadas"),
-        F.sum(F.when(F.col("label_baja_30d") == 0, 1).otherwise(0)).alias("falsas_alarmas"),
-        F.countDistinct("id_inmobiliaria").alias("inmobiliarias_distintas"),
-    ).orderBy(F.col("cuentas_recomendadas").desc())
+    """Evalúa la cobertura del top-k global diario sobre todos los cortes de cada segmento."""
+    ranked = _rank_by_day(scored, score_col)
+    recommended = F.col("puesto") <= k
+    positive = F.col("label_baja_30d") == 1
+    return (
+        ranked.groupBy(segment_col)
+        .agg(
+            F.count(F.when(recommended, 1)).alias("cuentas_recomendadas"),
+            F.count(F.when(positive, 1)).alias("bajas_observadas"),
+            F.count(F.when(recommended & positive, 1)).alias("bajas_capturadas"),
+            F.count(F.when(recommended & (F.col("label_baja_30d") == 0), 1)).alias("falsas_alarmas"),
+            F.countDistinct(F.when(recommended, F.col("id_inmobiliaria"))).alias("inmobiliarias_distintas"),
+            F.countDistinct(F.when(positive, F.col("id_inmobiliaria"))).alias("inmobiliarias_distintas_con_baja"),
+        )
+        .withColumn("bajas_omitidas", F.col("bajas_observadas") - F.col("bajas_capturadas"))
+        .withColumn(
+            "recall_at_k",
+            F.when(F.col("bajas_observadas") > 0, F.col("bajas_capturadas") / F.col("bajas_observadas")),
+        )
+        .orderBy(F.col("cuentas_recomendadas").desc(), F.col(segment_col).asc())
+    )
 
 
 def ranking_errors(scored, score_col, k=10, limit=5):

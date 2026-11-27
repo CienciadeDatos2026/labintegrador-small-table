@@ -1,5 +1,7 @@
 # Entrega 2 · Features y modelos
 
+[Ficha del equipo para E2](ficha.md) · [Registro de experimentos](experimentos.md) · [Hallazgos para Cuentas y Retención](hallazgos.md)
+
 ## Solución
 
 La solución propuesta es una agenda diaria de inmobiliarias para revisión por Cuentas y Retención. Ordena cuentas por una estimación de baja registrada en los siguientes 30 días. Es una señal para decidir qué revisar, no una afirmación de que la cuenta vaya a irse ni una definición de urgencia del reclamo.

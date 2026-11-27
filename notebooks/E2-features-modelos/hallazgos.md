@@ -2,25 +2,27 @@
 
 ## Qué decisión apoyamos
 
-En esta entrega probamos si la información histórica ayuda a ordenar qué inmobiliarias activas revisar primero. Para cada cuenta y fecha de corte, estimamos si registraría una baja en los 30 días siguientes. El ranking es una señal para organizar el trabajo del equipo; no determina que una cuenta se vaya ni si un reclamo debe atenderse antes del día siguiente.
+La agenda ayuda a Cuentas y Retención a decidir qué inmobiliarias revisar primero. Usa la actividad histórica de cada cuenta para ordenarlas según el riesgo estimado de baja en los próximos 30 días.
 
 ## Qué encontramos
 
-Evaluamos cuatro alternativas sobre las mismas 30 fechas posteriores, usando el historial anterior para entrenar. El entrenamiento cubrió 125 días hasta el 02-may-2026; dejamos 30 días de embargo (03-may al 01-jun) y validamos del 02-jun al 01-jul-2026. La cobertura del paquete llega hasta el 31-jul-2026, según su documentación. La lista evaluada contiene diez cuentas por fecha; es un límite experimental inspirado en la referencia de diez llamadas diarias de un ejecutivo, no una capacidad confirmada para todo el equipo.
+Comparamos cuatro formas de ordenar la agenda en los mismos 30 días, del 2 de junio al 1 de julio de 2026. Los modelos aprendieron con datos anteriores y cada lista tuvo diez cuentas. Ese límite de prueba toma como referencia las diez llamadas diarias que menciona un ejecutivo.
 
 | Método | Precisión@10 media por día | Recall@10 medio por día |
 | --- | ---: | ---: |
-| Regla propuesta: más reclamos en 30 días | 0,330 | 0,125 |
-| Regresión logística simple: solo reclamos recientes | 0,330 | 0,125 |
-| Regresión logística con siete variables | 0,593 | 0,220 |
-| Random Forest con siete variables | **0,610** | **0,224** |
+| Regla por cantidad de reclamos recientes | 33,00 % | 12,53 % |
+| Regresión logística con reclamos recientes | 33,00 % | 12,53 % |
+| Regresión logística con siete variables | 57,67 % | 21,41 % |
+| Random Forest con siete variables | **68,00 %** | **25,32 %** |
 
-La regla propuesta y el modelo simple dieron el mismo resultado: en promedio, alrededor de **3 de cada 10 cuentas** del top 10 diario registraron una baja en los siguientes 30 días. La lista capturó cerca del **12,5 % de las bajas por día**, en promedio. Los modelos con más variables mejoraron el ordenamiento. Random Forest quedó primero, aunque su ventaja frente a la regresión logística completa fue pequeña.
+Con Random Forest, **casi 7 de cada 10 cuentas recomendadas por día** registraron una baja en los 30 días siguientes. La agenda detectó **aproximadamente una de cada cuatro bajas** en el promedio diario. La regla de reclamos recientes y la logística simple acertaron en unas 3 de cada 10 recomendaciones y detectaron cerca del 12,5 % de las bajas.
 
-Esto respalda parcialmente nuestra hipótesis: combinar reclamos, consultas, recencia y antigüedad ayuda a priorizar mejor que mirar solo el número reciente de reclamos. También encontramos bajas que el modelo dejó fuera, incluso cuando el texto de reclamos anteriores expresaba intención de cancelar. El modelo actual usa conteos y recencia; no interpreta esos textos.
+Esto respalda la hipótesis de la ficha para el período evaluado: combinar reclamos, consultas, recencia y antigüedad ayuda a priorizar mejor que mirar solo el número reciente de reclamos. También encontramos bajas que el modelo dejó fuera, incluso cuando el texto de reclamos anteriores expresaba intención de cancelar. Esa intención no está representada en los conteos.
 
-## Qué recomendamos y qué falta saber
+En Capital Federal quedaron fuera de la agenda **201 de 222 casos de baja**. Cada caso corresponde a una inmobiliaria en un día de evaluación y varias cuentas se repiten. En Neuquén y Río Negro la agenda incluyó todos los casos observados de baja. En cada una de esas dos zonas, los casos correspondían a una sola inmobiliaria. El desglose describe la cobertura de la agenda en esas fechas. [Detalle por provincia](experimentos.md#desempeño-por-provincia)
 
-Usar Random Forest como **referencia experimental** para ordenar una agenda acotada de revisión, junto con el criterio del ejecutivo. Priorizamos `recall@10` porque una baja que ocurre y queda fuera de la lista puede representar una oportunidad de contacto perdida y la posible pérdida de ingresos recurrentes. Observamos `precision@10` porque una recomendación sin baja registrada en los siguientes 30 días ocupa tiempo y un lugar de la agenda; eso no significa que la cuenta o su reclamo no merecieran atención. No recomendamos automatizar llamadas, ofertas ni decisiones de retención a partir del puntaje. Todavía no conocemos los costos monetarios por plan, el costo de contacto u oferta ni la capacidad diaria total; por eso, no podemos afirmar que este balance ni el top 10 sean óptimos para el área.
+## Uso de la agenda
 
-Los resultados corresponden a una validación temporal de 30 días del paquete disponible. `precision@10` y `recall@10` son promedios diarios: una misma inmobiliaria puede aparecer en varios cortes, así que no representan cuentas únicas acumuladas. Evalúan el orden de la lista; no verificamos si los puntajes representan probabilidades calibradas. Provincia se revisó como segmento, pero varias provincias tienen muy pocas cuentas únicas recomendadas, por lo que no alcanza para concluir que el modelo funcione mejor en una zona. El plan y la tarifa no se incorporaron porque las fuentes no informan sus fechas históricas de vigencia. Por último, estos datos muestran asociaciones y no permiten afirmar que un reclamo o una llamada causen una baja o la eviten.
+Elegimos Random Forest para la agenda de demostración porque detectó más bajas con los mismos diez lugares. Una baja omitida puede representar una oportunidad de contacto perdida. Una recomendación que no termina en baja ocupa tiempo y un lugar en la lista. El ejecutivo puede usar el orden sugerido para revisar las cuentas antes de decidir a quién contactar.
+
+Los resultados describen la capacidad de priorizar bajas en el período evaluado. El impacto de las llamadas sobre la retención y los costos por plan están fuera del alcance de esta prueba.
