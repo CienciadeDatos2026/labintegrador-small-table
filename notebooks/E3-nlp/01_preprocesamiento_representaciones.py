@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC ## 01 · Preprocesamiento y representaciones de los reclamos
+# MAGIC ## Preprocesamiento y representaciones de los reclamos
 # MAGIC
 # MAGIC Juntamos los reclamos por inmobiliaria y fecha de corte. Después convertimos los mensajes en números de dos maneras, con reglas por tema y con TF-IDF.
 

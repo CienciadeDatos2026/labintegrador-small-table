@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC ## 00 · Adquisición y limpieza de reclamos
+# MAGIC ## Adquisición y limpieza de reclamos
 # MAGIC
 # MAGIC Elegimos los reclamos de Soporte porque las inmobiliarias explican ahí qué problemas tienen con el portal. En este notebook leemos esos mensajes desde Silver y los preparamos para el análisis.
 

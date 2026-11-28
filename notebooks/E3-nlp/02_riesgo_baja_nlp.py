@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 02 · Reclamos como variables para priorizar riesgo de baja
+# MAGIC # Reclamos como variables para priorizar riesgo de baja
 # MAGIC
 # MAGIC Queremos saber si leer los reclamos ayuda a elegir a qué inmobiliarias llamar primero. Comparamos el Random Forest de E2 con dos versiones que suman texto. Usamos reclamos de los últimos 90 días para ordenar cuentas según el riesgo de baja en los próximos 30 días.
 # MAGIC
