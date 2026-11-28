@@ -16,15 +16,17 @@ La corrida leyó **5.285 reclamos de 1.931 inmobiliarias**, del **10 de abril de
 
 En [01_preprocesamiento_representaciones](01_preprocesamiento_representaciones.py) reconstruimos el panel de E2 y juntamos los reclamos que ya estaban disponibles para cada cuenta al momento del corte. Dentro de cada ventana usamos una copia de cada texto normalizado idéntico para que una plantilla repetida no domine la representación. Conservamos las cuentas sin texto y mantuvimos en E2 los conteos de reclamos. Antes de explorar separamos entrenamiento y validación.
 
-En entrenamiento revisamos la cobertura y longitud del texto, las palabras frecuentes por grupo y cómo cambian los temas según el mes de corte. Los extractos enmascarados nos ayudaron a interpretar tres observaciones:
+En entrenamiento revisamos la cobertura y longitud del texto, las palabras frecuentes por grupo y cómo cambian los temas según el mes de corte. En la sección 6.2 buscamos también las 15 expresiones de dos palabras más frecuentes por grupo. Contamos cada par dentro de un reclamo y solo una vez por inmobiliaria y corte, aunque se repita en esa ventana. Conservamos palabras como «no» y «sin». El porcentaje se calcula sobre todas las filas del grupo, incluidas las que no tienen texto.
+
+Los extractos enmascarados nos ayudaron a interpretar tres observaciones:
 
 | Observación | Ejemplo de la corrida |
 | --- | --- |
 | El texto estuvo disponible en el **97,4 %** de las filas con baja y en el **32,7 %** de las filas sin baja. La longitud media fue de **236,9** y **26,7** caracteres, respectivamente, contando las ventanas vacías como cero. | Una ventana con baja combinaba un reclamo por caída del CRM y otro por un doble débito. |
-| Una advertencia sobre cambiar de sistema puede aparecer sin que se registre una baja dentro del plazo. | Una inmobiliaria escribió que se iría a otro sistema si seguía sin recibir notificaciones. En ese corte no registró una baja en los 30 días siguientes. |
+| La expresión «sin respuesta» apareció en **983 de 6.512 filas con baja (15,10 %)** y en **1.451 de 243.848 filas sin baja (0,60 %)**. Aunque el conteo bruto es mayor en el grupo sin baja, la expresión es proporcionalmente más frecuente en el grupo con baja. | Un reclamo decía «Llevamos una semana sin respuesta del soporte». La muestra incluye esa expresión en ventanas de ambos grupos. |
 | Los mensajes contienen variantes y errores de tipeo que separan palabras que expresan lo mismo. | En una ventana apareció «perdimos conslutas». La limpieza de mayúsculas y tildes conserva esa errata, por lo que el tokenizador la trata como un término distinto de «consultas». |
 
-Las ventanas diarias se solapan y una misma cuenta puede aparecer en varios cortes. Estas observaciones describen los datos de entrenamiento. La comparación de modelos mide si el contenido del texto aporta información adicional al conteo y a las otras variables de E2.
+Reconstruimos el conteo de «sin respuesta» con el CSV de reclamos, el CRM y los mismos cortes de entrenamiento. Coincidieron los totales de filas y de filas con texto de la corrida de Databricks. Las ventanas diarias se solapan y una misma cuenta puede aparecer en varios cortes. Estas observaciones describen los datos de entrenamiento. La comparación de modelos mide si el contenido del texto aporta información adicional al conteo y a las otras variables de E2.
 
 ## 03 · Representaciones de texto
 

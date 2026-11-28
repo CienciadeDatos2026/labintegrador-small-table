@@ -28,7 +28,7 @@ import unicodedata
 
 from pyspark.sql.window import Window
 from pyspark.ml import Pipeline
-from pyspark.ml.feature import CountVectorizer, IDF, RegexTokenizer, StopWordsRemover
+from pyspark.ml.feature import CountVectorizer, IDF, NGram, RegexTokenizer, StopWordsRemover
 
 fecha_fin = globals().get("fecha_fin", "2026-07-31")
 horizonte = globals().get("horizonte", 30)
@@ -78,9 +78,10 @@ textos_por_corte = (
     .groupBy(F.col("p.id_inmobiliaria").alias("id_inmobiliaria"), F.col("p.corte").alias("corte"))
     .agg(
         F.array_join(F.sort_array(F.collect_set(F.col("r.texto_mascarado"))), " ").alias("texto_90d_mostrable"),
-        F.array_join(F.sort_array(F.collect_set(F.col("r.texto_modelo"))), " ").alias("texto_90d_modelo"),
+        F.sort_array(F.collect_set(F.col("r.texto_modelo"))).alias("mensajes_90d_modelo"),
         F.countDistinct(F.col("r.id_reclamo")).alias("reclamos_con_texto_90d"),
     )
+    .withColumn("texto_90d_modelo", F.array_join("mensajes_90d_modelo", " "))
 )
 
 train_base, validation_base, split_info = temporal_split(
@@ -222,7 +223,54 @@ display(terminos_frecuentes)
 
 # COMMAND ----------
 # MAGIC %md
-# MAGIC ### 6.2. Comparar temas por grupo y por mes
+# MAGIC ### 6.2. Buscar expresiones frecuentes por grupo
+# MAGIC
+# MAGIC Buscamos pares de palabras consecutivas dentro de cada reclamo. Descartamos los pares hechos solo de palabras comunes y conservamos «no» y «sin» porque cambian el sentido. Cada expresión cuenta una sola vez por inmobiliaria y corte. Mostramos las 15 más frecuentes de cada grupo y qué porcentaje de todas las filas de ese grupo las menciona.
+
+# COMMAND ----------
+
+mensajes_entrenamiento = panel_texto_reglas.select(
+    "resultado_30d", "id_inmobiliaria", "corte",
+    F.explode("mensajes_90d_modelo").alias("_mensaje"),
+)
+palabras_mensaje = RegexTokenizer(
+    inputCol="_mensaje", outputCol="_palabras", pattern=r"\p{L}+", gaps=False,
+).transform(mensajes_entrenamiento)
+pares_mensaje = NGram(n=2, inputCol="_palabras", outputCol="_pares").transform(palabras_mensaje)
+
+palabras_comunes = sorted(stopwords_es - {"no", "sin", "nunca", "tampoco"})
+pares_por_corte = (
+    pares_mensaje.select(
+        "resultado_30d", "id_inmobiliaria", "corte",
+        F.explode("_pares").alias("expresion"),
+    )
+    .filter(
+        ~F.split("expresion", " ")[0].isin(palabras_comunes)
+        | ~F.split("expresion", " ")[1].isin(palabras_comunes)
+    )
+    .distinct()
+)
+orden_expresiones = Window.partitionBy("resultado_30d").orderBy(
+    F.desc("ventanas_con_expresion"), F.asc("expresion")
+)
+expresiones_frecuentes = (
+    pares_por_corte.groupBy("resultado_30d", "expresion")
+    .agg(F.count("*").alias("ventanas_con_expresion"))
+    .withColumn("puesto", F.row_number().over(orden_expresiones))
+    .filter(F.col("puesto") <= 15)
+    .join(resumen_longitud.select("resultado_30d", "observaciones_inmobiliaria_corte"), "resultado_30d")
+    .withColumn(
+        "porcentaje_del_grupo",
+        F.round(100.0 * F.col("ventanas_con_expresion") / F.col("observaciones_inmobiliaria_corte"), 2),
+    )
+    .select("resultado_30d", "puesto", "expresion", "ventanas_con_expresion", "porcentaje_del_grupo")
+    .orderBy("resultado_30d", "puesto")
+)
+display(expresiones_frecuentes)
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ### 6.3. Comparar temas por grupo y por mes
 # MAGIC
 # MAGIC Calculamos qué proporción de las filas de entrenamiento menciona cada tema. Primero comparamos las filas con baja y sin baja. Después mostramos cómo cambian las menciones y la proporción de bajas según el mes de corte.
 
