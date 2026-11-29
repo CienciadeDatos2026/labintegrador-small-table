@@ -21,9 +21,10 @@ for candidato in (inicio, *inicio.parents):
 else:
     raise FileNotFoundError("No se encuentra el paquete src/text_to_sql. Revisá la sincronización del repo.")
 
-from src.text_to_sql.asistente import AsistenteTextToSQL
+from src.text_to_sql.asistente import AsistenteTextToSQL, crear_ejecutor_spark
 from src.text_to_sql.cliente_llm import ClienteLLM, cargar_env_local
 from src.text_to_sql.contrato import cargar_contrato, obtener_valores_ejemplo_databricks
+from src.text_to_sql.evaluacion import coinciden_resultados
 
 cargar_env_local(raiz_repo / ".env")
 
@@ -37,19 +38,22 @@ except NameError:
     pass
 
 catalogo = spark.catalog.currentCatalog()
+identidad = spark.sql("SELECT current_user()").first()[0]
 contrato = cargar_contrato()
 valores_ejemplo = obtener_valores_ejemplo_databricks(spark, catalogo, contrato)
+ejecutor_sql = crear_ejecutor_spark(spark)
 
 cliente_llm = ClienteLLM()
 asistente = AsistenteTextToSQL(
     catalogo=catalogo,
     cliente_llm=cliente_llm,
-    spark=spark,
+    ejecutor_sql=ejecutor_sql,
     contrato=contrato,
     valores_ejemplo=valores_ejemplo,
     max_reintentos=2,
 )
 print(f"Asistente listo | Catálogo: {catalogo} | Modelo: {cliente_llm.modelo}")
+print(f"Identidad de ejecución SQL: {identidad}")
 
 # COMMAND ----------
 
@@ -86,8 +90,7 @@ for item in benchmark["preguntas"]:
     pregunta = item["pregunta"]
     sql_ref = item["sql_referencia"].format(catalogo=catalogo)
 
-    # Ejecutar referencia para comparar cantidad de filas
-    filas_ref = spark.sql(sql_ref).collect()
+    columnas_ref, filas_ref = ejecutor_sql(sql_ref)
     res = asistente.consultar(pregunta, redactar_respuesta=False)
 
     registros_eval.append(
@@ -100,6 +103,9 @@ for item in benchmark["preguntas"]:
             "filas_generadas": len(res.filas),
             "filas_referencia": len(filas_ref),
             "coincide_n_filas": bool(res.exito and len(res.filas) == len(filas_ref)),
+            "coincide_resultado": res.exito and coinciden_resultados(
+                columnas_ref, filas_ref, res.columnas, res.filas
+            ),
             "latencia_total_ms": sum(i.latencia_llm_ms + i.latencia_sql_ms for i in res.intentos),
             "error_final": res.error_final or "",
             "sql_generado": res.sql_final or "",
@@ -110,10 +116,12 @@ total = len(registros_eval)
 exitosas = sum(1 for r in registros_eval if r["exito_ejecucion"])
 primer_intento = sum(1 for r in registros_eval if r["exito_ejecucion"] and r["intentos"] == 1)
 coincide_filas = sum(1 for r in registros_eval if r["coincide_n_filas"])
+resultados_correctos = sum(1 for r in registros_eval if r["coincide_resultado"])
 
 print(f"Total preguntas: {total}")
 print(f"Ejecución válida: {exitosas}/{total} ({exitosas / total:.1%})")
 print(f"Éxito al 1er intento: {primer_intento}/{total} ({primer_intento / total:.1%})")
 print(f"Coincidencia en cantidad de filas vs referencia: {coincide_filas}/{total} ({coincide_filas / total:.1%})")
+print(f"Resultados correctos vs referencia: {resultados_correctos}/{total} ({resultados_correctos / total:.1%})")
 
 display(spark.createDataFrame(registros_eval))
