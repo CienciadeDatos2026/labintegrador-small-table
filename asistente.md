@@ -81,11 +81,13 @@ Resultado verificado en Databricks (`01_contrato_y_seguridad_sql.py`):
 - `SELECT 1 ...; DELETE FROM ...` $\rightarrow$ **Bloqueada** (multi-sentencia `;` y palabra reservada `DELETE`).
 - `SELECT * FROM workspace.silver.reclamos` $\rightarrow$ **Bloqueada** (`Acceso denegado: solo se permiten tablas en 'workspace.gold'`).
 
+Para la evaluación de cierre del 29 de noviembre de 2026 se configuró la identidad dedicada `small-table-e4-text-to-sql-reader`. La verificación de Unity Catalog confirmó `USE CATALOG` sobre `workspace`, `USE SCHEMA` sobre `workspace.gold` y `SELECT` sobre las siete tablas del contrato. La identidad carece de roles administrativos y de permisos de escritura sobre esos objetos. La sesión Spark verificó la identidad activa mediante `current_user()` antes de ejecutar las consultas.
+
 ---
 
 ## 4. Evaluación real de Text-to-SQL (`02_evaluacion_text_to_sql.py`)
 
-Se evaluó [`AsistenteTextToSQL`](src/text_to_sql/asistente.py) contra el benchmark de **15 preguntas** ([`docs/e4/preguntas_sql.json`](docs/e4/preguntas_sql.json)), que incluye las **5 preguntas de gerencia** (`Q01`–`Q05`) y 10 consultas operativas/analíticas (`Q06`–`Q15`), ejecutado en vivo sobre `workspace.gold`.
+La corrida inicial evaluó [`AsistenteTextToSQL`](src/text_to_sql/asistente.py) contra el benchmark de **15 preguntas** ([`docs/e4/preguntas_sql.json`](docs/e4/preguntas_sql.json)), que incluye las **5 preguntas de gerencia** (`Q01`–`Q05`) y 10 consultas operativas/analíticas (`Q06`–`Q15`), sobre `workspace.gold`.
 
 ### 4.1 Resumen de métricas
 
@@ -94,10 +96,25 @@ Se evaluó [`AsistenteTextToSQL`](src/text_to_sql/asistente.py) contra el benchm
 | **Total de preguntas evaluadas** | **15** | 5 gerencia + 10 analíticas (baja, media y alta dificultad) |
 | **Ejecución válida en Spark SQL** | **15 / 15 (100,0%)** | Cero errores de sintaxis, cero fallos de seguridad |
 | **Éxito al 1er intento** | **15 / 15 (100,0%)** | No requirió agotar reintentos de autocorrección |
-| **Coincidencia exacta de filas vs referencia** | **14 / 15 (93,3%)** | Única diferencia en `Q03` (7 filas vs 8 filas) |
+| **Coincidencia en cantidad de filas vs referencia** | **14 / 15 (93,3%)** | `Q03` devolvió 7 filas frente a las 8 de referencia |
 | **Latencia mediana por consulta** | **~2,4 s** | Rango: `1,56 s` (`Q06`) a `23,96 s` (`Q05` sobre 929k filas) |
 
-### 4.2 Ejemplo real de salida ejecutiva (Demo `Q01`)
+El **93,3 %** de esa corrida corresponde a la coincidencia en cantidad de filas. La revisión de `Q10` detectó valores incorrectos pese a que la cantidad de filas coincidía.
+
+### 4.2 Evaluación de cierre por contenido de las filas
+
+El 29 de noviembre de 2026 se volvieron a evaluar las 15 preguntas con Gemini 3.1 Flash Lite sobre `workspace.gold`, usando la identidad de solo lectura descrita en la sección 3.2. El [evaluador actualizado](notebooks/E4-text-to-sql-rag/02_evaluacion_text_to_sql.py) ejecutó ambas consultas con Spark en Databricks y comparó las filas en el cliente de Databricks Connect. La comparación considera todas las columnas y conserva los duplicados, independientemente del orden de las filas. Las columnas se alinean por nombre cuando coinciden los alias y por posición en los demás casos.
+
+| Métrica | Resultado |
+| --- | ---: |
+| Ejecución válida en el primer intento | 15 / 15 (100,0 %) |
+| Coincidencia en cantidad de filas | 14 / 15 (93,3 %) |
+| **Coincidencia por contenido** | **5 / 15 (33,3 %)** |
+| Latencia mediana por pregunta | 6,28 s |
+
+Coincidieron `Q04`, `Q06`, `Q08`, `Q09` y `Q12`. Otras nueve preguntas, incluida `Q10`, devolvieron la cantidad esperada de filas y fallaron la comparación por contenido. `Q03` también difirió en la cantidad. El indicador de coincidencia exacta puede penalizar diferencias en las columnas devueltas, como omitir una columna adicional del SQL de referencia.
+
+### 4.3 Ejemplo de salida ejecutiva de la corrida inicial (Demo `Q01`)
 Ante *"¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver, y qué plan y tarifa mensual pagan?"*, el asistente generó el SQL válido al 1er intento (`2.188 ms`), devolvió las **5 inmobiliarias activas** existentes con reclamos abiertos y aclaró honestamente que no existen 10 registros que cumplan la condición:
 - *Estudio Gómez - Cabrera* (Profesional · \$180.000 · 1 reclamo abierto)
 - *Silva & Díaz Negocios Inmobiliarios* (Básico · \$95.000 · 1 reclamo abierto)
@@ -105,7 +122,7 @@ Ante *"¿Cuáles son las 10 inmobiliarias activas con más reclamos sin resolver
 - *Juárez & Medina Negocios Inmobiliarios* (Premium · \$330.000 · 1 reclamo abierto)
 - *Inmobiliaria Flores* (Profesional · \$180.000 · 1 reclamo abierto)
 
-### 4.3 Análisis de 3 errores reales detectados en Text-to-SQL
+### 4.4 Análisis de 3 errores de Text-to-SQL en la corrida inicial
 
 Aunque todas las consultas corrieron sin error de Spark, la auditoría manual del SQL generado detectó **3 errores semánticos reales**:
 
@@ -159,9 +176,10 @@ Se indexaron **5.295 chunks** cargados 100% desde Gold (`10` de `workspace.gold.
 
 ## 6. Pruebas automatizadas y reproducibilidad
 
-El repositorio cuenta con **15 pruebas unitarias automatizadas** (`python -m unittest discover -s tests -v` $\rightarrow$ **15/15 OK**):
+El repositorio cuenta con **21 pruebas unitarias automatizadas** (`python -m unittest discover -s tests -v` $\rightarrow$ **21/21 OK**):
 - [`tests/test_seguridad_sql.py`](tests/test_seguridad_sql.py): validación de las 4 capas de seguridad y de las 15 queries de referencia.
 - [`tests/test_asistente_sql.py`](tests/test_asistente_sql.py): ciclo completo generación $\rightarrow$ seguridad $\rightarrow$ ejecución $\rightarrow$ autocorrección ante fallos de Spark/seguridad y carga de `.env`.
+- [`tests/test_evaluacion_sql.py`](tests/test_evaluacion_sql.py) comprueba que una respuesta con la cantidad correcta de filas y valores incorrectos falle. También cubre duplicados, reordenamientos y equivalencia entre tipos numéricos.
 - [`tests/test_rag.py`](tests/test_rag.py): separación de vigencia (`vigente`/`obsoleta`), filtrado por metadata de cliente, evaluación `Recall@3` en BM25/TF-IDF/Híbrido, abstención y generador reproducible del protocolo.
 
 ---
