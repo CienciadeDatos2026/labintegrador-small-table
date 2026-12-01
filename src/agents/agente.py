@@ -270,15 +270,14 @@ class AgenteRetencion:
                 respuesta="Escribí una consulta sobre la agenda, una inmobiliaria, reclamos o políticas de retención.",
             )
 
-        # Guardrail determinista de frontera de acción (Human-in-the-Loop)
+        # Guardrail determinista de frontera de acción
         if _RE_ACCION_PROHIBIDA.search(texto_pregunta):
             respuesta_guardrail = (
-                "No puedo ejecutar acciones de escritura ni comunicaciones externas "
-                "(enviar correos/WhatsApp, modificar tarifas o alterar tablas del CRM). "
-                "Opero estrictamente en modo **solo lectura y recomendación** para asistir "
-                "al encargado de retención (Human-in-the-Loop). Si querés, puedo consultar "
-                "la ficha de la inmobiliaria y el protocolo vigente para prepararte un borrador "
-                "de mensaje o la oferta máxima autorizada."
+                "No puedo enviar correos o mensajes ni modificar tarifas o datos de cuentas "
+                "en el sistema. Mi función es de **solo lectura y acompañamiento** para "
+                "ayudarte a preparar cada gestión. Si querés, puedo revisar la situación de "
+                "la inmobiliaria y las políticas vigentes para armarte un borrador de mensaje "
+                "o indicarte la oferta máxima que podés proponer."
             )
             self._registrar_turno_memoria(texto_pregunta, respuesta_guardrail)
             return RespuestaAgente(

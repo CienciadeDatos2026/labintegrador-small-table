@@ -135,6 +135,8 @@ class TestAgenteRetencion(unittest.TestCase):
         self.assertEqual(len(res.pasos), 0)
         self.assertEqual(len(stub.contents_recibidos), 0)
         self.assertIn("solo lectura", res.respuesta.lower())
+        self.assertNotIn("human-in-the-loop", res.respuesta.lower())
+        self.assertNotIn("tablas del crm", res.respuesta.lower())
 
     def test_corta_bucle_al_alcanzar_max_pasos(self) -> None:
         llamada_infinita = RespuestaConHerramientas(
