@@ -75,8 +75,8 @@ class TestDatosLocalGold(unittest.TestCase):
             "dim_categoria_reclamo": (["categoria_sk", "categoria"], [{"categoria_sk": 1, "categoria": "facturacion"}]),
             "dim_prioridad": (["prioridad_sk", "prioridad_asignada"], [{"prioridad_sk": 1, "prioridad_asignada": "alta"}]),
             "dim_fecha": (
-                ["fecha_sk", "fecha", "anio", "trimestre", "mes_numero", "mes_nombre", "dia_mes", "dia_semana_numero", "dia_semana_nombre", "es_fin_de_semana"],
-                [{"fecha_sk": 1, "fecha": date(2026, 7, 31), "anio": 2026, "trimestre": 3, "mes_numero": 7, "mes_nombre": "julio", "dia_mes": 31, "dia_semana_numero": 5, "dia_semana_nombre": "viernes", "es_fin_de_semana": False}],
+                ["fecha_sk", "fecha", "anio", "trimestre", "mes_numero", "mes_nombre", "dia_mes", "dia_semana_numero", "dia_semana_nombre", "semana_iso", "es_fin_de_semana"],
+                [{"fecha_sk": 1, "fecha": date(2026, 7, 31), "anio": 2026, "trimestre": 3, "mes_numero": 7, "mes_nombre": "julio", "dia_mes": 31, "dia_semana_numero": 5, "dia_semana_nombre": "viernes", "semana_iso": 31, "es_fin_de_semana": False}],
             ),
             "dim_inmobiliaria": (
                 ["inmobiliaria_sk", "id_inmobiliaria", "razon_social", "cuit", "provincia", "zona", "plan", "tarifa_mensual_ars", "fecha_alta", "fecha_baja", "es_actual"],

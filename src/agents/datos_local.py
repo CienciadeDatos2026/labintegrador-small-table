@@ -14,7 +14,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 import re
+import shutil
 import sqlite3
+import tempfile
 from typing import Any
 
 from src.rag.corpus import Chunk, cargar_reclamos_desde_registros
@@ -62,19 +64,36 @@ def _adaptar_spark_sql_a_sqlite(sql: str, catalogo: str = "workspace") -> str:
 
 
 def _crear_indices_sqlite(conn: sqlite3.Connection) -> None:
-    """Crea índices sobre claves foráneas y filtros frecuentes (acelera ~930k filas)."""
-    conn.executescript(
-        """
-        CREATE INDEX IF NOT EXISTS idx_dim_inm_id_actual ON dim_inmobiliaria (id_inmobiliaria, es_actual);
-        CREATE INDEX IF NOT EXISTS idx_dim_inm_plan_actual ON dim_inmobiliaria (plan, es_actual, fecha_baja);
-        CREATE INDEX IF NOT EXISTS idx_dim_fecha_fecha ON dim_fecha (fecha);
-        CREATE INDEX IF NOT EXISTS idx_fact_rec_inm ON fact_reclamo (inmobiliaria_sk, fecha_reclamo_sk);
-        CREATE INDEX IF NOT EXISTS idx_fact_rec_res ON fact_reclamo (fecha_resolucion_sk);
-        CREATE INDEX IF NOT EXISTS idx_fact_rec_cat ON fact_reclamo (categoria_sk);
-        CREATE INDEX IF NOT EXISTS idx_fact_cons_inm ON fact_consulta (inmobiliaria_sk, fecha_consulta_sk);
-        CREATE INDEX IF NOT EXISTS idx_fact_cons_asesor ON fact_consulta (id_asesor, fecha_primera_respuesta_sk);
-        """
-    )
+    """Crea índices sobre claves foráneas y filtros frecuentes si las columnas existen."""
+    indices = [
+        ("idx_dim_inm_id_actual", "dim_inmobiliaria", ("id_inmobiliaria", "es_actual")),
+        ("idx_dim_inm_plan_actual", "dim_inmobiliaria", ("plan", "es_actual", "fecha_baja")),
+        ("idx_dim_fecha_fecha", "dim_fecha", ("fecha",)),
+        ("idx_fact_rec_inm", "fact_reclamo", ("inmobiliaria_sk", "fecha_reclamo_sk")),
+        ("idx_fact_rec_res", "fact_reclamo", ("fecha_resolucion_sk",)),
+        ("idx_fact_rec_cat", "fact_reclamo", ("categoria_sk",)),
+        ("idx_fact_cons_inm", "fact_consulta", ("inmobiliaria_sk", "fecha_consulta_sk")),
+        ("idx_fact_cons_asesor", "fact_consulta", ("id_asesor", "fecha_primera_respuesta_sk")),
+    ]
+    for nombre_idx, tabla, columnas in indices:
+        info = conn.execute(f'PRAGMA table_info("{tabla}")').fetchall()
+        existentes = {fila[1] for fila in info}
+        if all(col in existentes for col in columnas):
+            cols_sql = ", ".join(f'"{c}"' for c in columnas)
+            conn.execute(f'CREATE INDEX IF NOT EXISTS "{nombre_idx}" ON "{tabla}" ({cols_sql})')
+
+
+def _tipo_sqlite_desde_spark(campo_spark: Any) -> str:
+    """Mapea un StructField de PySpark a su tipo SQLite equivalente."""
+    tipo = getattr(campo_spark, "dataType", None)
+    nombre_tipo = type(tipo).__name__.lower() if tipo is not None else ""
+    simple = tipo.simpleString().lower() if hasattr(tipo, "simpleString") else ""
+    ref = f"{nombre_tipo} {simple}"
+    if any(t in ref for t in ("int", "long", "short", "byte", "bool")):
+        return "INTEGER"
+    if any(t in ref for t in ("double", "float", "decimal")):
+        return "REAL"
+    return "TEXT"
 
 
 def _normalizar_valor_sqlite(valor: Any) -> Any:
@@ -556,38 +575,64 @@ def exportar_gold_a_sqlite(
     ruta_salida: str | Path | None = None,
     tamano_lote: int = 10_000,
 ) -> Path:
-    """Exporta un snapshot completo de `<catalogo>.gold.*` a SQLite indexado para uso local."""
+    """Exporta un snapshot completo de `<catalogo>.gold.*` a SQLite indexado para uso local.
+
+    Construye cada tabla SQLite dinámicamente desde el esquema real de Spark (para preservar
+    exactamente todas las columnas de `workspace.gold`), escribe primero en almacenamiento
+    temporal local (evitando bloqueos FUSE en `/Workspace`) y luego copia el archivo final.
+    """
     destino = Path(ruta_salida) if ruta_salida is not None else RUTA_SQLITE_DEFECTO
     destino.parent.mkdir(parents=True, exist_ok=True)
     if destino.exists():
         destino.unlink()
 
-    conn = sqlite3.connect(str(destino))
-    conn.execute("PRAGMA journal_mode = MEMORY")
-    conn.execute("PRAGMA synchronous = OFF")
-    _crear_esquema_sqlite(conn)
-
     cat = catalogo.strip().strip("`")
-    for tabla in _TABLAS_GOLD:
-        df = spark.table(f"`{cat}`.`gold`.`{tabla}`")
-        cols = list(df.columns)
-        placeholders = ", ".join("?" for _ in cols)
-        col_list = ", ".join(cols)
-        sql_insert = f"INSERT OR REPLACE INTO {tabla} ({col_list}) VALUES ({placeholders})"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_db = Path(tmpdir) / "gold_local.sqlite"
+        conn = sqlite3.connect(str(tmp_db))
+        conn.execute("PRAGMA journal_mode = MEMORY")
+        conn.execute("PRAGMA synchronous = OFF")
 
-        iterador = df.toLocalIterator() if hasattr(df, "toLocalIterator") else df.collect()
-        lote: list[tuple[Any, ...]] = []
-        for fila in iterador:
-            lote.append(tuple(_normalizar_valor_sqlite(fila[c]) for c in cols))
-            if len(lote) >= tamano_lote:
+        for tabla in _TABLAS_GOLD:
+            df = spark.table(f"`{cat}`.`gold`.`{tabla}`")
+            cols = list(df.columns)
+            if hasattr(df, "schema") and getattr(df.schema, "fields", None):
+                defs = ", ".join(
+                    f'"{campo.name}" {_tipo_sqlite_desde_spark(campo)}'
+                    for campo in df.schema.fields
+                )
+            else:
+                defs = ", ".join(f'"{c}"' for c in cols)
+
+            conn.execute(f'DROP TABLE IF EXISTS "{tabla}"')
+            conn.execute(f'CREATE TABLE "{tabla}" ({defs})')
+
+            placeholders = ", ".join("?" for _ in cols)
+            col_list = ", ".join(f'"{c}"' for c in cols)
+            sql_insert = f'INSERT INTO "{tabla}" ({col_list}) VALUES ({placeholders})'
+
+            iterador = df.toLocalIterator() if hasattr(df, "toLocalIterator") else df.collect()
+            lote: list[tuple[Any, ...]] = []
+            total_tabla = 0
+            for fila in iterador:
+                lote.append(tuple(_normalizar_valor_sqlite(fila[c]) for c in cols))
+                if len(lote) >= tamano_lote:
+                    conn.executemany(sql_insert, lote)
+                    total_tabla += len(lote)
+                    lote.clear()
+            if lote:
                 conn.executemany(sql_insert, lote)
-                lote.clear()
-        if lote:
-            conn.executemany(sql_insert, lote)
+                total_tabla += len(lote)
+            print(f"  - {tabla}: {total_tabla:,} filas exportadas", flush=True)
 
-    _crear_indices_sqlite(conn)
-    conn.commit()
-    conn.close()
+        _crear_indices_sqlite(conn)
+        conn.commit()
+        conn.close()
+
+        shutil.copy2(tmp_db, destino)
+
+    mb = destino.stat().st_size / (1024 * 1024)
+    print(f"Archivo SQLite generado: {destino} ({mb:.1f} MB)", flush=True)
     return destino
 
 
