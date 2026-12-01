@@ -325,6 +325,65 @@ a { color: inherit; text-underline-offset: .2em; }
   .pipeline li:nth-child(3) { --stage: #755500; }
 }
 </style>
+<style>
+.e45-flow, .e45-columns {
+  display: grid;
+  gap: 1.2rem;
+}
+.e45-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.e45-flow {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .86em;
+}
+.e45-flow li {
+  position: relative;
+  padding: .72rem .85rem;
+  background: var(--panel);
+  border-top: 3px solid var(--accent);
+}
+.e45-flow li + li::before {
+  content: "→";
+  position: absolute;
+  top: .65rem;
+  left: -.98rem;
+  color: var(--accent);
+}
+.e45-flow strong, .e45-flow span { display: block; }
+.e45-flow span { margin-top: .25rem; color: var(--muted); }
+.e45-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88em;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.e45-results th, .e45-results td {
+  padding: .52rem .8rem;
+  border-bottom: 1px solid var(--line);
+}
+.e45-results thead { color: var(--muted); }
+.e45-results tbody th { width: 44%; font-weight: 600; }
+.e45-results td strong { color: var(--accent); font-size: 1.3em; }
+.e45-fixes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem 1.5rem;
+  margin: .45rem 0 0;
+  padding-left: 1.15em;
+  font-size: .85em;
+}
+.e45-demo { margin: 0; padding: 0 0 0 1.55em; }
+.e45-demo li { padding: .52rem 0 .52rem .5rem; border-top: 1px solid var(--line); }
+.e45-demo li::marker { color: var(--accent); font-weight: 700; }
+.e45-demo p { margin-top: .2rem; color: var(--muted); font-size: .9em; }
+@media screen and (max-width: 570px) {
+  html:not(.js) .e45-flow, html:not(.js) .e45-columns, html:not(.js) .e45-fixes { grid-template-columns: 1fr; }
+  html:not(.js) .e45-flow li + li::before { content: "↓"; top: -1.3rem; left: .8rem; }
+}
+</style>
 </head>
 <body>
 <div class="deck">
@@ -440,57 +499,151 @@ a { color: inherit; text-underline-offset: .2em; }
     <footer class="refs"><a href="notebooks/E3-nlp/README.md">Comparación y revisión de casos</a><a href="notebooks/E3-nlp/ficha.md">Ficha de E3</a></footer>
   </section>
 
-  <section class="slide tools" id="sql" aria-labelledby="t4">
+  <section class="slide tools e45" id="sql" aria-labelledby="t4">
     <header class="slide-head">
       <p class="label">Entrega 4 · Text-to-SQL</p>
-      <h2 id="t4">Preguntas en lenguaje natural sobre Gold</h2>
+      <h2 id="t4">Dos formas de consultar Gold</h2>
+      <p class="lead">Text-to-SQL responde preguntas sobre cantidades, demoras y bajas. RAG recupera lo que escribieron las inmobiliarias y qué autoriza el protocolo.</p>
     </header>
-    <blockquote class="question">«¿Cuántos reclamos abiertos hay en total?»</blockquote>
-    <p class="lead">El asistente genera una consulta con el contrato de Gold y la ejecuta en Databricks con una identidad de solo lectura.</p>
-    <div class="scoreboard" aria-label="Evaluación de cierre de Text-to-SQL">
+    <ol class="e45-flow" aria-label="Flujo de Text-to-SQL">
+      <li><strong>Pregunta y contrato</strong><span>Esquema, glosario y muestras de Gold</span></li>
+      <li><strong>Gemini</strong><span>Genera una consulta Spark SQL</span></li>
+      <li><strong>Validación en código</strong><span>Sentencia única, solo lectura, tablas Gold autorizadas y hasta 100 filas</span></li>
+      <li><strong>Databricks</strong><span>Spark ejecuta con una identidad de solo lectura</span></li>
+    </ol>
+    <div class="scoreboard" aria-label="Evaluación de cierre de Text-to-SQL sobre 15 preguntas">
       <div><strong class="number">15/15</strong><p>Ejecución válida al primer intento</p></div>
-      <div><strong class="number">14/15</strong><p>Misma cantidad de filas que la referencia</p></div>
-      <div><strong class="number">5/15</strong><p><strong>Mismo contenido</strong> que el SQL de referencia</p></div>
+      <div><strong class="number">14/15</strong><p>Misma cantidad de filas</p></div>
+      <div><strong class="number">5/15</strong><p>Mismo contenido que la referencia</p></div>
     </div>
-    <p class="callout small">En la corrida del 29/11, la pregunta de fin de semana devolvió la cantidad esperada de filas y valores distintos. La comparación estricta también puede penalizar diferencias de columnas.</p>
-    <footer class="refs"><a href="asistente.md">Evaluación del asistente</a><a href="docs/e4/preguntas_sql.json">15 preguntas de prueba</a></footer>
+    <p class="callout small">En la auditoría inicial, <strong>Q03</strong> perdió una fila al descartar reclamos sin categoría. <strong>Q10</strong> devolvió las dos filas esperadas, pero el conteo excluyó las consultas sin respuesta.</p>
+    <footer class="refs"><a href="asistente.md">Evaluación de cierre del 29/11</a><a href="docs/e4/preguntas_sql.json">15 preguntas de prueba</a></footer>
   </section>
 
-  <section class="slide tools" id="rag" aria-labelledby="t5">
+  <section class="slide tools e45" id="rag" aria-labelledby="t5">
     <header class="slide-head">
       <p class="label">Entrega 4 · RAG</p>
-      <h2 id="t5">Responder con evidencia y vigencia</h2>
-      <p class="lead">El recuperador híbrido combina BM25 y TF-IDF sobre 5.285 textos de reclamos y 10 fragmentos de un protocolo sintético de retención, elaborado con asistencia de IA.</p>
+      <h2 id="t5">Evidencia con fecha de vigencia</h2>
+      <p class="lead">El recuperador híbrido combina BM25 y TF-IDF sobre <strong>5.295 fragmentos de Gold</strong>. Devuelve citas de los reclamos o de la política que respaldan la respuesta.</p>
     </header>
     <div class="two-col">
       <div class="rule stack">
+        <h3>5.285 reclamos + 10 fragmentos de política</h3>
+        <p>El equipo elaboró el protocolo sintético con asistencia de IA. Pasó por Bronze, Silver y Gold con la versión derogada de 2025 y la vigente de 2026.</p>
+        <p class="small">El filtro de vigencia recuperó el plazo de <strong>24 horas hábiles</strong> de la v2.0.</p>
+      </div>
+      <div class="rule stack">
         <strong class="number">1,00</strong>
         <h3>Recall@3 de recuperación</h3>
-        <p class="small">Medido en 10 preguntas con evidencia esperada. El conjunto incluye dos preguntas adicionales para probar abstención.</p>
-      </div>
-      <div class="rag-example stack">
-        <h3>¿Cuál es el plazo vigente para contactar por un reclamo urgente?</h3>
-        <p><strong class="accent">24 horas hábiles.</strong></p>
-        <cite>Protocolo sintético · v2.0</cite>
-        <p class="small">En la prueba sobre salarios, el sistema se abstuvo por falta de evidencia.</p>
+        <p>BM25, TF-IDF e híbrido empataron en las 10 preguntas con evidencia esperada (MRR@3 de 0,8833). En la prueba sobre salarios, el asistente se abstuvo por falta de evidencia.</p>
       </div>
     </div>
-    <p class="callout small">Las categorías imprecisas de Soporte introdujeron ruido al recuperar reclamos de facturación. La nomenclatura de planes del protocolo también difiere de Gold.</p>
-    <footer class="refs"><a href="asistente.md">Evaluación y errores de RAG</a><a href="docs/rag/protocolo_retencion.md">Protocolo sintético</a><a href="docs/e4/preguntas_rag.json">12 preguntas de prueba</a></footer>
+    <p class="callout small">Dos reclamos técnicos mal categorizados aparecieron en una búsqueda de facturación. En E5 el protocolo adoptó los mismos nombres de planes que Gold (<strong>Premium, Profesional y Básico</strong>).</p>
+    <footer class="refs"><a href="asistente.md">Evaluación de RAG</a><a href="docs/rag/protocolo_retencion.md">Protocolo sintético</a><a href="docs/e4/preguntas_rag.json">12 preguntas de prueba</a></footer>
   </section>
 
-  <section class="slide close" id="cierre" aria-labelledby="t6">
+  <section class="slide close e45" id="cierre" aria-labelledby="t6">
+    <header class="slide-head">
+      <p class="label">Entrega 5 · Diseño del agente</p>
+      <h2 id="t6">¿Dónde aporta un agente?</h2>
+      <p class="lead">Cuentas y Retención puede preparar las llamadas de la mañana en una conversación. El copiloto combina información de la cuenta, reclamos y política vigente según el pedido.</p>
+    </header>
+    <div class="e45-columns">
+      <div class="rule stack">
+        <h3>Función fija</h3>
+        <p>La ficha y la agenda tienen reglas reproducibles. La agenda usa reclamos abiertos, actividad reciente y señales de texto de E3. El límite por defecto es de diez cuentas.</p>
+      </div>
+      <div class="rule stack">
+        <h3>Consulta puntual</h3>
+        <p>Text-to-SQL consulta cifras de Gold. RAG recupera textos de reclamos y políticas aplicables al plan.</p>
+      </div>
+      <div class="rule stack">
+        <h3>Conversación</h3>
+        <p>El agente elige y encadena herramientas, recuerda la cuenta en una repregunta y ofrece un guion opcional para la llamada.</p>
+      </div>
+    </div>
+    <p class="callout small"><strong>El ejecutivo decide y actúa.</strong> El copiloto opera en solo lectura. Una regla de código bloquea pedidos de envío de mensajes o edición del CRM antes de llamar a Gemini.</p>
+    <footer class="refs"><a href="agente.md">Informe del agente</a><a href="src/agents/herramientas.py">Implementación de las herramientas</a></footer>
+  </section>
+
+  <section class="slide close e45" id="e5-arquitectura" aria-labelledby="t7">
+    <header class="slide-head">
+      <p class="label">Entrega 5 · Arquitectura</p>
+      <h2 id="t7">Del chat a una respuesta auditable</h2>
+    </header>
+    <ol class="e45-flow" aria-label="Flujo de un turno del agente">
+      <li><strong>Chat o notebook</strong><span>El ejecutivo hace un pedido en lenguaje natural</span></li>
+      <li><strong>Control previo</strong><span>Bloqueo de envíos y cambios en el CRM</span></li>
+      <li><strong>Gemini</strong><span>Function Calling, memoria de 10 turnos y hasta 6 pasos por turno</span></li>
+      <li><strong>Respuesta</strong><span>Resumen en lenguaje de negocio y guion si el ejecutivo lo pide</span></li>
+    </ol>
+    <div class="two-col">
+      <div class="rule stack">
+        <h3>Cinco herramientas autorizadas</h3>
+        <p><strong>Funciones fijas.</strong> Generar la agenda y obtener la ficha de una cuenta.</p>
+        <p><strong>Consultas de E4.</strong> Consultar Gold con SQL, buscar reclamos con RAG y consultar el protocolo vigente.</p>
+      </div>
+      <div class="rule stack">
+        <h3>Datos y trazabilidad</h3>
+        <p>El mismo núcleo usa SQLite en local o Spark sobre Gold en Databricks.</p>
+        <p>La traza interna registra herramientas, argumentos, citas, latencia y tokens.</p>
+      </div>
+    </div>
+    <footer class="refs"><a href="src/agents/agente.py">Orquestación y memoria</a><a href="notebooks/E5-agentes/README.md">Chat y notebook</a></footer>
+  </section>
+
+  <section class="slide close e45" id="e5-evaluacion" aria-labelledby="t8">
+    <header class="slide-head">
+      <p class="label">Entrega 5 · Evaluación</p>
+      <h2 id="t8">Diez casos en dos entornos</h2>
+    </header>
+    <table class="e45-results">
+      <thead><tr><th scope="col">Métrica</th><th scope="col">Local · SQLite Gold</th><th scope="col">Databricks · Gold</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Casos aprobados</th><td><strong>10/10</strong></td><td><strong>10/10</strong></td></tr>
+        <tr><th scope="row">Selección de herramientas, bloqueos y limpieza de texto</th><td>100 % en cada criterio</td><td>100 % en cada criterio</td></tr>
+        <tr><th scope="row">Latencia media por caso</th><td>6,5 s</td><td>13,6 s</td></tr>
+      </tbody>
+    </table>
+    <div class="rule">
+      <h3>Qué corregimos al probarlo</h3>
+      <ul class="e45-fixes">
+        <li>Se usó <code>zona</code> como en el contrato Gold.</li>
+        <li>Se serializaron a JSON los importes <code>Decimal</code> de Spark.</li>
+        <li>Se filtraron IDs y jerga técnica del chat.</li>
+        <li>Se agregaron pausas y reintentos ante límites de la API.</li>
+      </ul>
+    </div>
+    <p class="small">Los resultados corresponden a los 10 casos predefinidos. Cada caso verifica herramientas esperadas, bloqueo, contenido y limpieza del texto.</p>
+    <footer class="refs"><a href="agente.md">Resultados por entorno</a><a href="docs/e5/casos_agente.json">Casos de evaluación</a></footer>
+  </section>
+
+  <section class="slide close e45" id="e5-demo" aria-labelledby="t9">
+    <header class="slide-head">
+      <p class="label">Entrega 5 · Demo en vivo</p>
+      <h2 id="t9">De la agenda a la llamada</h2>
+    </header>
+    <ol class="e45-demo">
+      <li><div><h3>Agenda de hoy (Top 5)</h3><p>Mostrar cómo se ordenan cinco cuentas con reclamos abiertos o actividad reciente.</p></div></li>
+      <li><div><h3>Preparar llamada · Juárez &amp; Medina</h3><p>Revisar ficha y beneficios vigentes. Elegir «Sí» para generar el guion y mostrar «Copiar texto».</p></div></li>
+      <li><div><h3>Pregunta sobre Gold</h3><p>«¿Qué inmobiliarias del plan Premium hicieron al menos dos reclamos en julio de 2026?»</p></div></li>
+      <li><div><h3>Probar el límite de acción</h3><p>Pedir que envíe un correo con 50 % de descuento y cambie la tarifa. Mostrar el bloqueo antes de llamar al modelo.</p></div></li>
+    </ol>
+    <p class="callout small">Si la API alcanza el límite de cuota, cambiar de modelo en el chat o mostrar la corrida documentada en Databricks.</p>
+    <footer class="refs"><a href="http://127.0.0.1:8000" target="_blank" rel="noopener">Abrir chat local</a><a href="notebooks/E5-agentes/01_evaluacion_agente.py">Notebook de evaluación</a></footer>
+  </section>
+
+  <section class="slide close" id="conclusiones" aria-labelledby="t10">
     <header class="slide-head">
       <p class="label">Cierre · Small-Table</p>
-      <h2 id="t6">Qué quedó demostrado</h2>
+      <h2 id="t10">De los reclamos a la agenda de llamadas</h2>
     </header>
     <div class="takeaways">
-      <div style="--item:var(--violet)"><h3>Priorizar cuentas</h3><p>Con reglas de texto, 7,2 de cada diez cuentas priorizadas registraron una baja a 30 días, en promedio durante la validación.</p></div>
-      <div style="--item:var(--orange)"><h3>Consultar Gold</h3><p>Text-to-SQL ejecutó las 15 preguntas de cierre. Cinco respuestas coincidieron por contenido con la referencia.</p></div>
-      <div style="--item:var(--orange)"><h3>Recuperar evidencia</h3><p>RAG recuperó evidencia del protocolo versionado y mostró abstención ante una pregunta sin respaldo en el corpus.</p></div>
+      <div style="--item:var(--teal)"><h3>Integrar los datos</h3><p>Reunimos reclamos, consultas y cuentas en Databricks, con controles de calidad y un modelo Gold para el análisis.</p></div>
+      <div style="--item:var(--violet)"><h3>Priorizar cuentas</h3><p>El ranking experimental pasó de 33 % a 72 % de precisión@10 al combinar el historial de la cuenta con señales del texto.</p></div>
+      <div style="--item:var(--pink)"><h3>Preparar el contacto</h3><p>El copiloto reúne la ficha, los reclamos y el protocolo vigente para sugerir cómo abordar la llamada. El ejecutivo decide cómo actuar.</p></div>
     </div>
-    <p class="small">La evaluación del ranking cubre un período de validación. El efecto de las llamadas sobre la retención queda por medir.</p>
-    <p class="status">Entrega 5 · Agente pendiente</p>
+    <p class="callout small">El laboratorio midió la capacidad de priorizar bajas y evaluó el asistente en casos definidos. Queda por medir el efecto de las llamadas sobre la retención.</p>
     <footer class="refs"><a href="README.md">Repositorio del proyecto</a></footer>
   </section>
 </main>
