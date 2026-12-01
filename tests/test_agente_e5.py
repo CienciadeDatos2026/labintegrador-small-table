@@ -152,7 +152,7 @@ class TestAgenteRetencion(unittest.TestCase):
             [
                 RespuestaConHerramientas(
                     texto=(
-                        "¿Querés que revise `consultar_protocolo_retencion` o analice la cuenta "
+                        "Para Juárez & Medina (INM-104), ¿querés que revise `consultar_protocolo_retencion` o analice la cuenta "
                         "con `consultar_datos_gold_sql` según `proto_v2_04_matriz_beneficios` (sección 3.2) "
                         "y Nota de Crédito (sección 3.4)?"
                     ),
@@ -165,6 +165,8 @@ class TestAgenteRetencion(unittest.TestCase):
         agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub)
         res = agente.responder("¿Qué podemos hacer?")
 
+        self.assertNotIn("INM-104", res.respuesta)
+        self.assertIn("Juárez & Medina", res.respuesta)
         self.assertNotIn("consultar_protocolo_retencion", res.respuesta)
         self.assertNotIn("consultar_datos_gold_sql", res.respuesta)
         self.assertNotIn("proto_v2_04_matriz_beneficios", res.respuesta)

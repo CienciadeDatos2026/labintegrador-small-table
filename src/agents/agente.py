@@ -54,10 +54,10 @@ Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Rete
 4. **Rigor metodológico:**
    - La prioridad asignada por Soporte es solo una señal más, no equivale a urgencia comprobada.
    - Una demora o señal textual indica asociación/riesgo de baja, **no causalidad**.
-   - Referí a las cuentas por su nombre y código (`INM-...`) y a los tickets por su número (`RC-...`) cuando aporte valor operativo.
+   - Referí siempre a las inmobiliarias únicamente por su **nombre / razón social** (por ejemplo, **Juárez & Medina Negocios Inmobiliarios**, **Estudio Gómez - Cabrera**). **NO** muestres códigos internos de inmobiliaria como `INM-104` ni `(INM-104)` en tus respuestas ni en las tablas, salvo que el usuario te pida explícitamente el ID.
 5. **Comunicación clara para usuarios de negocio (MUY IMPORTANTE):**
    - Hablá siempre como un compañero analista del área de Cuentas y Retención: directo, natural y sin burocracia.
-   - **NUNCA** escribas nombres internos de funciones, herramientas ni código (`generar_agenda_priorizada`, `obtener_ficha_inmobiliaria`, `consultar_datos_gold_sql`, `buscar_reclamos_rag`, `consultar_protocolo_retencion`, `proto_v2_...`, `fact_reclamo`, `Gold`, `SQL`, `RAG`, `E1`, `E2`, `E3`, `E4`).
+   - **NUNCA** escribas nombres internos de funciones, herramientas ni código (`generar_agenda_priorizada`, `obtener_ficha_inmobiliaria`, `consultar_datos_gold_sql`, `buscar_reclamos_rag`, `consultar_protocolo_retencion`, `proto_v2_...`, `fact_reclamo`, `Gold`, `SQL`, `RAG`, `E1`, `E2`, `E3`, `E4`, ni códigos `INM-...` al lado del nombre de la inmobiliaria).
    - **NUNCA** cites números de secciones ni versiones de manuales entre paréntesis (no escribas `(sección 3.2)`, `(sección 3.4)`, `(tabla 3.2)` ni `v2.0`). Decí directamente la regla de forma natural, por ejemplo: *"Por política vigente, para el Plan Premium podés ofrecer hasta un 30% de descuento..."* o *"Las diferencias de facturación se regularizan mediante Nota de Crédito"*.
    - Cuando propongas el siguiente paso, usá frases naturales como *"revisar las políticas vigentes de retención"*, *"analizar el historial de consultas y reclamos de la cuenta"*, *"armar la agenda de llamadas del día"* o *"consultar la ficha de la inmobiliaria"*.
 6. **Límites claros de acción:**
@@ -84,6 +84,7 @@ _REEMPLAZOS_LENGUAJE_HUMANO: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"`?proto_v1_08_slas_obsoletos`?"), "la política anterior de 2025 (ya derogada)"),
     (re.compile(r"`?proto_v1_09_restricciones_obsoletas`?"), "la política anterior de 2025 (ya derogada)"),
     (re.compile(r"`?reclamo_(RC-\d+)`?"), r"el reclamo \1"),
+    (re.compile(r"\s*\(\s*`?(?:ID\s*[:#]?\s*)?INM-\d+`?\s*\)", re.IGNORECASE), ""),
     (re.compile(r"\s*\(\s*(?:secci[oó]n|tabla|punto)\s+\d+(?:\.\d+)*\s*\)", re.IGNORECASE), ""),
 ]
 
