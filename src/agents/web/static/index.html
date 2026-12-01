@@ -627,6 +627,25 @@
       return html;
     }
 
+    const STORAGE_KEY = 'properati_retencion_chat_v1';
+    let chatHistory = [];
+
+    function saveChatHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
+      } catch (_) {}
+    }
+
+    function loadChatHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
     function addMessage(role, text, options = {}) {
       const row = document.createElement('div');
       row.className = `msg-row ${role}`;
@@ -676,6 +695,15 @@
       });
       messagesEl.appendChild(row);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      if (!options.skipSave) {
+        chatHistory.push({
+          role,
+          text,
+          latenciaMs: typeof options.latenciaMs === 'number' ? options.latenciaMs : null,
+        });
+        saveChatHistory();
+      }
       return row;
     }
 
@@ -795,6 +823,8 @@
 
     resetBtn.addEventListener('click', async () => {
       await fetch('/api/reset', { method: 'POST' });
+      chatHistory = [];
+      saveChatHistory();
       messagesEl.innerHTML = '';
       showWelcome();
     });
@@ -804,12 +834,29 @@
         'bot',
         '¡Hola! Soy tu **Asistente de Cuentas y Retención de Properati**.\n\n' +
         'Te ayudo a priorizar tus llamadas de cada mañana, revisar el historial de reclamos de cada inmobiliaria y consultar qué beneficios podés ofrecer según su plan.\n\n' +
-        'Elegí una consulta rápida a la izquierda o escribime directamente.'
+        'Elegí una consulta rápida a la izquierda o escribime directamente.',
+        { skipSave: true }
       );
     }
 
+    function restoreChat() {
+      const saved = loadChatHistory();
+      if (!saved.length) {
+        showWelcome();
+        return;
+      }
+      chatHistory = saved;
+      showWelcome();
+      saved.forEach(item => {
+        addMessage(item.role, item.text, {
+          latenciaMs: item.latenciaMs,
+          skipSave: true,
+        });
+      });
+    }
+
     loadStatus();
-    showWelcome();
+    restoreChat();
   </script>
 </body>
 </html>
