@@ -400,13 +400,14 @@ class ClienteLLM:
 
         payload: dict[str, Any] = {
             "contents": contents,
-            "tools": [{"functionDeclarations": herramientas}],
-            "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
             "generationConfig": self._config_generacion_gemini(
                 temperatura=temperatura,
                 max_tokens=max_tokens,
             ),
         }
+        if herramientas:
+            payload["tools"] = [{"functionDeclarations": herramientas}]
+            payload["toolConfig"] = {"functionCallingConfig": {"mode": "AUTO"}}
         if prompt_sistema:
             payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}
 

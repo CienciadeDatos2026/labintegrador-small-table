@@ -21,6 +21,7 @@ class _ClienteLLMAgenteStub:
         self._respuestas = list(respuestas)
         self.modelo = "stub-gemini-fc"
         self.contents_recibidos: list[list[dict[str, Any]]] = []
+        self.herramientas_recibidas: list[list[dict[str, Any]]] = []
 
     def generar_con_herramientas(
         self,
@@ -32,6 +33,7 @@ class _ClienteLLMAgenteStub:
         max_tokens: int = 1200,
     ) -> RespuestaConHerramientas:
         self.contents_recibidos.append(list(contents))
+        self.herramientas_recibidas.append(list(herramientas))
         return self._respuestas.pop(0)
 
 
@@ -151,6 +153,33 @@ class TestAgenteRetencion(unittest.TestCase):
         res = agente.responder("Armame la agenda")
         self.assertTrue(res.detenido_por_limite)
         self.assertEqual(len(res.pasos), 2)
+        # En la última ronda no se habilitan herramientas para forzar síntesis
+        self.assertEqual(stub.herramientas_recibidas[-1], [])
+
+    def test_sintetiza_con_evidencia_al_alcanzar_max_pasos(self) -> None:
+        stub = _ClienteLLMAgenteStub(
+            [
+                RespuestaConHerramientas(
+                    texto="",
+                    llamadas=[LlamadaHerramienta("generar_agenda_priorizada", {"limite": 2})],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+                RespuestaConHerramientas(
+                    texto="Con los datos ya recolectados, Juárez & Medina lidera la prioridad.",
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+            ]
+        )
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub, max_pasos=1)
+
+        res = agente.responder("Mostrame la agenda y compará tiempos")
+        self.assertEqual(len(res.pasos), 1)
+        self.assertEqual(stub.herramientas_recibidas[0], self.caja.especificaciones_gemini())
+        self.assertEqual(stub.herramientas_recibidas[1], [])
+        self.assertIn("Juárez & Medina", res.respuesta)
 
     def test_humaniza_nombres_tecnicos_de_herramientas_y_chunks_en_respuesta(self) -> None:
         stub = _ClienteLLMAgenteStub(

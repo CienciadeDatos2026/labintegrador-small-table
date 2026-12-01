@@ -319,10 +319,23 @@ class AgenteRetencion:
         respuesta_final = ""
 
         for _iteracion in range(self.max_pasos + 1):
+            en_limite_herramientas = len(pasos) >= self.max_pasos
+            herramientas_ronda = [] if en_limite_herramientas else self._especificaciones
+            prompt_ronda = (
+                PROMPT_SISTEMA_AGENTE
+                + "\n\n## Cierre obligatorio de turno\n"
+                "Ya alcanzaste el máximo de consultas a herramientas permitido para este turno. "
+                "Respondé ahora directamente al usuario en texto claro usando únicamente la evidencia "
+                "ya recolectada (sin invocar más herramientas). Si algún sub-dato puntual quedó sin "
+                "obtener, aclaralo brevemente y proponé el próximo paso concreto."
+                if en_limite_herramientas
+                else PROMPT_SISTEMA_AGENTE
+            )
+
             resp_llm: RespuestaConHerramientas = self.cliente_llm.generar_con_herramientas(
                 contents,
-                herramientas=self._especificaciones,
-                prompt_sistema=PROMPT_SISTEMA_AGENTE,
+                herramientas=herramientas_ronda,
+                prompt_sistema=prompt_ronda,
                 temperatura=0.1,
                 max_tokens=1400,
             )
@@ -334,7 +347,7 @@ class AgenteRetencion:
                 respuesta_final = resp_llm.texto.strip()
                 break
 
-            if len(pasos) >= self.max_pasos:
+            if en_limite_herramientas:
                 detenido_por_limite = True
                 respuesta_final = (
                     resp_llm.texto.strip()
@@ -391,13 +404,6 @@ class AgenteRetencion:
 
             if partes_respuesta_tools:
                 contents.append({"role": "user", "parts": partes_respuesta_tools})
-
-            if detenido_por_limite:
-                respuesta_final = (
-                    "Se alcanzó el tope de pasos de herramientas configurado por turno. "
-                    "Revisá la traza de herramientas ejecutadas o acotá la pregunta a una cuenta específica."
-                )
-                break
         else:
             detenido_por_limite = True
             respuesta_final = (
