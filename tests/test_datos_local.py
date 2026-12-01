@@ -33,7 +33,7 @@ class _SparkExportStub:
 
 class TestDatosLocalGold(unittest.TestCase):
     def setUp(self) -> None:
-        self.datos = ProveedorDatosGold(catalogo="workspace")
+        self.datos = ProveedorDatosGold(catalogo="workspace", forzar_demo=True)
 
     def test_construye_esquema_gold_y_ejecuta_q01_validada(self) -> None:
         sql_q01 = """

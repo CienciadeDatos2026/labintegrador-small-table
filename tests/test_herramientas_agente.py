@@ -25,7 +25,7 @@ class _LLMStubSQL:
 
 class TestHerramientasAgente(unittest.TestCase):
     def setUp(self) -> None:
-        self.datos = ProveedorDatosGold(catalogo="workspace")
+        self.datos = ProveedorDatosGold(catalogo="workspace", forzar_demo=True)
         self.caja = CajaHerramientasRetencion(datos=self.datos, cliente_llm=_LLMStubSQL())
 
     def test_detectar_senales_nlp_e3_identifica_baja_y_demora(self) -> None:

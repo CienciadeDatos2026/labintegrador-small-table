@@ -224,6 +224,17 @@ def main() -> None:
     print("  Seguridad   : Solo lectura y acompañamiento (Ctrl+C para detener)")
     print("=" * 72)
 
+    # Precalentar caché de agenda y valores de ejemplo en segundo plano para que
+    # la primera consulta del usuario responda en milisegundos.
+    def _precalentar_cache() -> None:
+        try:
+            agente.herramientas._obtener_datos_agenda_base()
+            agente.herramientas.datos.obtener_valores_ejemplo()
+        except Exception:  # noqa: BLE001
+            pass
+
+    threading.Thread(target=_precalentar_cache, daemon=True).start()
+
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
 

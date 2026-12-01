@@ -13,8 +13,10 @@ capacidades construidas en E1, E2, E3 y E4 respetando el principio
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 import re
+import threading
 import unicodedata
 from typing import Any
 
@@ -87,16 +89,150 @@ class CajaHerramientasRetencion:
         self.datos = datos
         self.catalogo = datos.catalogo
         self.cliente_llm = cliente_llm
+        self._cache_lock = threading.Lock()
+        self._cache_inmobiliarias_actuales: list[dict[str, Any]] | None = None
+        self._cache_datos_agenda_base: dict[str, Any] | None = None
+        self._cache_fichas: dict[int, dict[str, Any]] = {}
 
-        # Corpus RAG cargado 100% desde Gold (reclamos + protocolo)
-        self._chunks_protocolo = datos.cargar_chunks_protocolo()
-        self._chunks_reclamos = datos.cargar_chunks_reclamos(limite=limite_reclamos_rag)
+        # Corpus RAG cargado 100% desde Gold (en paralelo si corre sobre Databricks Spark)
+        if datos.spark is not None:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_proto = pool.submit(datos.cargar_chunks_protocolo)
+                fut_rec = pool.submit(datos.cargar_chunks_reclamos, limite_reclamos_rag)
+                self._chunks_protocolo = fut_proto.result()
+                self._chunks_reclamos = fut_rec.result()
+        else:
+            self._chunks_protocolo = datos.cargar_chunks_protocolo()
+            self._chunks_reclamos = datos.cargar_chunks_reclamos(limite=limite_reclamos_rag)
+
         self._rec_protocolo = RecuperadorHibrido(self._chunks_protocolo)
         self._rec_reclamos = RecuperadorHibrido(self._chunks_reclamos)
 
         # Text-to-SQL de E4 (perezoso si todavía no se inyectó cliente_llm)
         self._valores_ejemplo: dict[str, Any] | None = None
         self._asistente_sql: AsistenteTextToSQL | None = None
+
+    def limpiar_cache(self) -> None:
+        """Limpia la caché en memoria de consultas Gold (útil si cambia el snapshot)."""
+        with self._cache_lock:
+            self._cache_inmobiliarias_actuales = None
+            self._cache_datos_agenda_base = None
+            self._cache_fichas.clear()
+
+    def _obtener_inmobiliarias_actuales(self) -> list[dict[str, Any]]:
+        """Devuelve `dim_inmobiliaria` (`es_actual = true`) cacheada en memoria."""
+        with self._cache_lock:
+            if self._cache_inmobiliarias_actuales is not None:
+                return self._cache_inmobiliarias_actuales
+
+        cat = self.catalogo
+        _, filas = self.datos.ejecutar_sql(
+            f"""
+            SELECT
+                inmobiliaria_sk, id_inmobiliaria, razon_social, cuit, provincia,
+                zona, COALESCE(plan, 'sin_plan') AS plan,
+                COALESCE(tarifa_mensual_ars, 0) AS tarifa_mensual_ars,
+                fecha_alta, fecha_baja
+            FROM {cat}.gold.dim_inmobiliaria
+            WHERE es_actual = true
+            """
+        )
+        lista = [dict(c) for c in filas]
+        with self._cache_lock:
+            self._cache_inmobiliarias_actuales = lista
+        return lista
+
+    def _obtener_datos_agenda_base(self) -> dict[str, Any]:
+        """Carga una única vez los insumos base de la agenda (reclamos 90d + consultas 30d)."""
+        with self._cache_lock:
+            if self._cache_datos_agenda_base is not None:
+                return self._cache_datos_agenda_base
+
+        cat = self.catalogo
+        _, fila_max = self.datos.ejecutar_sql(
+            f"""
+            SELECT MAX(f.fecha) AS fecha_corte
+            FROM {cat}.gold.fact_reclamo r
+            JOIN {cat}.gold.dim_fecha f ON r.fecha_reclamo_sk = f.fecha_sk
+            """
+        )
+        fecha_corte_str = str((fila_max[0]["fecha_corte"] if fila_max else None) or "2026-07-31")[:10]
+        fecha_corte = date.fromisoformat(fecha_corte_str)
+        inicio_30d = (fecha_corte - timedelta(days=30)).isoformat()
+        inicio_90d = (fecha_corte - timedelta(days=90)).isoformat()
+
+        sql_reclamos = f"""
+            SELECT
+                r.inmobiliaria_sk,
+                r.id_reclamo,
+                r.fecha_resolucion_sk,
+                r.dias_hasta_resolucion,
+                r.texto,
+                f.fecha AS fecha_reclamo,
+                COALESCE(p.prioridad_asignada, 'sin_prioridad') AS prioridad,
+                COALESCE(c.categoria, 'sin_categoria') AS categoria
+            FROM {cat}.gold.fact_reclamo r
+            JOIN {cat}.gold.dim_inmobiliaria i
+              ON r.inmobiliaria_sk = i.inmobiliaria_sk
+            JOIN {cat}.gold.dim_fecha f
+              ON r.fecha_reclamo_sk = f.fecha_sk
+            LEFT JOIN {cat}.gold.dim_prioridad p
+              ON r.prioridad_sk = p.prioridad_sk
+            LEFT JOIN {cat}.gold.dim_categoria_reclamo c
+              ON r.categoria_sk = c.categoria_sk
+            WHERE i.es_actual = true
+              AND i.fecha_baja IS NULL
+              AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')
+        """
+        sql_consultas = f"""
+            SELECT
+                q.inmobiliaria_sk,
+                COUNT(*) AS consultas_30d,
+                SUM(CASE WHEN q.fecha_primera_respuesta_sk IS NULL THEN 1 ELSE 0 END) AS sin_responder_30d
+            FROM {cat}.gold.fact_consulta q
+            JOIN {cat}.gold.dim_fecha f ON q.fecha_consulta_sk = f.fecha_sk
+            WHERE f.fecha >= '{inicio_30d}'
+            GROUP BY q.inmobiliaria_sk
+        """
+
+        if self.datos.spark is not None:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                fut_inm = pool.submit(self._obtener_inmobiliarias_actuales)
+                fut_rec = pool.submit(self.datos.ejecutar_sql, sql_reclamos)
+                fut_cons = pool.submit(self.datos.ejecutar_sql, sql_consultas)
+                inmobiliarias_actuales = fut_inm.result()
+                _, reclamos_raw = fut_rec.result()
+                _, consultas_raw = fut_cons.result()
+        else:
+            inmobiliarias_actuales = self._obtener_inmobiliarias_actuales()
+            _, reclamos_raw = self.datos.ejecutar_sql(sql_reclamos)
+            _, consultas_raw = self.datos.ejecutar_sql(sql_consultas)
+
+        reclamos_por_sk: dict[int, list[dict[str, Any]]] = {}
+        for r in reclamos_raw:
+            sk = int(r["inmobiliaria_sk"])
+            reclamos_por_sk.setdefault(sk, []).append(dict(r))
+
+        consultas_por_sk = {
+            int(q["inmobiliaria_sk"]): {
+                "consultas_30d": int(q["consultas_30d"] or 0),
+                "sin_responder_30d": int(q["sin_responder_30d"] or 0),
+            }
+            for q in consultas_raw
+            if q["inmobiliaria_sk"] is not None
+        }
+
+        base = {
+            "fecha_corte_str": fecha_corte_str,
+            "inicio_30d": inicio_30d,
+            "inicio_90d": inicio_90d,
+            "cuentas_activas": [c for c in inmobiliarias_actuales if c.get("fecha_baja") is None],
+            "reclamos_por_sk": reclamos_por_sk,
+            "consultas_por_sk": consultas_por_sk,
+        }
+        with self._cache_lock:
+            self._cache_datos_agenda_base = base
+        return base
 
     def _obtener_asistente_sql(self) -> AsistenteTextToSQL:
         if self._asistente_sql is None:
@@ -126,37 +262,13 @@ class CajaHerramientasRetencion:
     ) -> dict[str, Any]:
         """Genera la agenda priorizada (por defecto top 10 diario; o todas con `mostrar_todas=True`)."""
         top_n = 100 if mostrar_todas else max(1, min(int(limite or 10), 100))
-        cat = self.catalogo
-
-        # Fecha de corte: último día con reclamos en Gold (evita depender de CURRENT_DATE)
-        _, fila_max = self.datos.ejecutar_sql(
-            f"""
-            SELECT MAX(f.fecha) AS fecha_corte
-            FROM {cat}.gold.fact_reclamo r
-            JOIN {cat}.gold.dim_fecha f ON r.fecha_reclamo_sk = f.fecha_sk
-            """
-        )
-        fecha_corte_str = str((fila_max[0]["fecha_corte"] if fila_max else None) or "2026-07-31")[:10]
-        fecha_corte = date.fromisoformat(fecha_corte_str)
-        inicio_30d = (fecha_corte - timedelta(days=30)).isoformat()
-        inicio_90d = (fecha_corte - timedelta(days=90)).isoformat()
-
-        # 1) Cuentas activas actuales (aplicando filtros opcionales en Python para evitar inyección)
-        _, cuentas_raw = self.datos.ejecutar_sql(
-            f"""
-            SELECT
-                inmobiliaria_sk,
-                id_inmobiliaria,
-                razon_social,
-                provincia,
-                zona,
-                COALESCE(plan, 'sin_plan') AS plan,
-                COALESCE(tarifa_mensual_ars, 0) AS tarifa_mensual_ars,
-                fecha_alta
-            FROM {cat}.gold.dim_inmobiliaria
-            WHERE es_actual = true AND fecha_baja IS NULL
-            """
-        )
+        base = self._obtener_datos_agenda_base()
+        fecha_corte_str = base["fecha_corte_str"]
+        inicio_30d = base["inicio_30d"]
+        inicio_90d = base["inicio_90d"]
+        cuentas_raw = base["cuentas_activas"]
+        reclamos_por_sk_global = base["reclamos_por_sk"]
+        consultas_por_sk = base["consultas_por_sk"]
 
         prov_norm = _normalizar_sin_tildes(provincia) if provincia else None
         plan_norm = _normalizar_sin_tildes(plan) if plan else None
@@ -167,7 +279,7 @@ class CajaHerramientasRetencion:
                 continue
             if plan_norm and plan_norm not in _normalizar_sin_tildes(c.get("plan") or ""):
                 continue
-            cuentas[int(c["inmobiliaria_sk"])] = dict(c)
+            cuentas[int(c["inmobiliaria_sk"])] = c
 
         if not cuentas:
             return {
@@ -178,60 +290,7 @@ class CajaHerramientasRetencion:
                 "nota_metodologica": "No se encontraron inmobiliarias activas para los filtros solicitados.",
             }
 
-        # 2) Reclamos abiertos y de los últimos 90 días de cuentas activas (ventana definida por el equipo en E2/E3)
-        _, reclamos_raw = self.datos.ejecutar_sql(
-            f"""
-            SELECT
-                r.inmobiliaria_sk,
-                r.id_reclamo,
-                r.fecha_resolucion_sk,
-                r.dias_hasta_resolucion,
-                r.texto,
-                f.fecha AS fecha_reclamo,
-                COALESCE(p.prioridad_asignada, 'sin_prioridad') AS prioridad,
-                COALESCE(c.categoria, 'sin_categoria') AS categoria
-            FROM {cat}.gold.fact_reclamo r
-            JOIN {cat}.gold.dim_inmobiliaria i
-              ON r.inmobiliaria_sk = i.inmobiliaria_sk
-            JOIN {cat}.gold.dim_fecha f
-              ON r.fecha_reclamo_sk = f.fecha_sk
-            LEFT JOIN {cat}.gold.dim_prioridad p
-              ON r.prioridad_sk = p.prioridad_sk
-            LEFT JOIN {cat}.gold.dim_categoria_reclamo c
-              ON r.categoria_sk = c.categoria_sk
-            WHERE i.es_actual = true
-              AND i.fecha_baja IS NULL
-              AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')
-            """
-        )
-
-        reclamos_por_sk: dict[int, list[dict[str, Any]]] = {}
-        for r in reclamos_raw:
-            sk = int(r["inmobiliaria_sk"])
-            if sk in cuentas:
-                reclamos_por_sk.setdefault(sk, []).append(dict(r))
-
-        # 3) Consultas de los últimos 30 días (señal de actividad de E2)
-        _, consultas_raw = self.datos.ejecutar_sql(
-            f"""
-            SELECT
-                q.inmobiliaria_sk,
-                COUNT(*) AS consultas_30d,
-                SUM(CASE WHEN q.fecha_primera_respuesta_sk IS NULL THEN 1 ELSE 0 END) AS sin_responder_30d
-            FROM {cat}.gold.fact_consulta q
-            JOIN {cat}.gold.dim_fecha f ON q.fecha_consulta_sk = f.fecha_sk
-            WHERE f.fecha >= '{inicio_30d}'
-            GROUP BY q.inmobiliaria_sk
-            """
-        )
-        consultas_por_sk = {
-            int(q["inmobiliaria_sk"]): {
-                "consultas_30d": int(q["consultas_30d"] or 0),
-                "sin_responder_30d": int(q["sin_responder_30d"] or 0),
-            }
-            for q in consultas_raw
-            if q["inmobiliaria_sk"] is not None
-        }
+        reclamos_por_sk = {sk: reclamos_por_sk_global[sk] for sk in cuentas if sk in reclamos_por_sk_global}
 
         # 4) Scoring determinista transparente combinando E1 + E2 + E3
         evaluadas: list[dict[str, Any]] = []
@@ -365,17 +424,7 @@ class CajaHerramientasRetencion:
             return {"encontrada": False, "error": "Indicá un ID o nombre de inmobiliaria."}
 
         cat = self.catalogo
-        _, cuentas_raw = self.datos.ejecutar_sql(
-            f"""
-            SELECT
-                inmobiliaria_sk, id_inmobiliaria, razon_social, cuit, provincia,
-                zona, COALESCE(plan, 'sin_plan') AS plan,
-                COALESCE(tarifa_mensual_ars, 0) AS tarifa_mensual_ars,
-                fecha_alta, fecha_baja
-            FROM {cat}.gold.dim_inmobiliaria
-            WHERE es_actual = true
-            """
-        )
+        cuentas_raw = self._obtener_inmobiliarias_actuales()
 
         buscado_norm = _normalizar_sin_tildes(buscado)
         exactas = [
@@ -414,8 +463,11 @@ class CajaHerramientasRetencion:
         cta = parciales[0]
         sk = int(cta["inmobiliaria_sk"])
 
-        _, reclamos = self.datos.ejecutar_sql(
-            f"""
+        with self._cache_lock:
+            if sk in self._cache_fichas:
+                return self._cache_fichas[sk]
+
+        sql_reclamos = f"""
             SELECT
                 r.id_reclamo,
                 f.fecha AS fecha_reclamo,
@@ -433,19 +485,26 @@ class CajaHerramientasRetencion:
             WHERE r.inmobiliaria_sk = {sk}
             ORDER BY f.fecha DESC, r.id_reclamo DESC
             LIMIT 10
-            """
-        )
-
-        _, cons_res = self.datos.ejecutar_sql(
-            f"""
+        """
+        sql_consultas = f"""
             SELECT
                 COUNT(*) AS total_consultas,
                 SUM(CASE WHEN fecha_primera_respuesta_sk IS NULL THEN 1 ELSE 0 END) AS sin_responder,
                 ROUND(AVG(segundos_hasta_primera_respuesta / 3600.0), 2) AS promedio_respuesta_horas
             FROM {cat}.gold.fact_consulta
             WHERE inmobiliaria_sk = {sk}
-            """
-        )
+        """
+
+        if self.datos.spark is not None:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_rec = pool.submit(self.datos.ejecutar_sql, sql_reclamos)
+                fut_cons = pool.submit(self.datos.ejecutar_sql, sql_consultas)
+                _, reclamos = fut_rec.result()
+                _, cons_res = fut_cons.result()
+        else:
+            _, reclamos = self.datos.ejecutar_sql(sql_reclamos)
+            _, cons_res = self.datos.ejecutar_sql(sql_consultas)
+
         cons = cons_res[0] if cons_res else {}
 
         abiertos = sum(1 for r in reclamos if r.get("estado") == "abierto")
@@ -462,7 +521,7 @@ class CajaHerramientasRetencion:
             }
         )
 
-        return {
+        ficha = {
             "encontrada": True,
             "cuenta": {
                 "id_inmobiliaria": str(cta["id_inmobiliaria"]),
@@ -500,6 +559,9 @@ class CajaHerramientasRetencion:
                 for r in reclamos[:5]
             ],
         }
+        with self._cache_lock:
+            self._cache_fichas[sk] = ficha
+        return ficha
 
     # ------------------------------------------------------------------
     # Tool 3: Text-to-SQL seguro sobre Gold (E4)

@@ -22,7 +22,7 @@ class _StubEvalLLM:
 
 class TestEvaluacionAgente(unittest.TestCase):
     def setUp(self) -> None:
-        self.datos = ProveedorDatosGold(catalogo="workspace")
+        self.datos = ProveedorDatosGold(catalogo="workspace", forzar_demo=True)
         self.caja = CajaHerramientasRetencion(datos=self.datos)
 
     def test_benchmark_e5_tiene_10_casos_bien_formados(self) -> None:

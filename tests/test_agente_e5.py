@@ -37,7 +37,7 @@ class _ClienteLLMAgenteStub:
 
 class TestAgenteRetencion(unittest.TestCase):
     def setUp(self) -> None:
-        self.datos = ProveedorDatosGold(catalogo="workspace")
+        self.datos = ProveedorDatosGold(catalogo="workspace", forzar_demo=True)
         self.caja = CajaHerramientasRetencion(datos=self.datos)
 
     def test_flujo_multipaso_encadena_agenda_ficha_y_protocolo(self) -> None:

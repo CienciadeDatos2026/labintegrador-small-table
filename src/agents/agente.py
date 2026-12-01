@@ -15,6 +15,7 @@ con observabilidad completa, memoria multi-turno y límites estrictos de acción
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import json
 import re
@@ -49,7 +50,7 @@ Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Rete
    - Para consultas analíticas cuantitativas ad-hoc (rankings por provincia/canal/asesor, promedios, comparativas entre planes, análisis de bajas) -> usá `consultar_datos_gold_sql`.
    - Para buscar temas en los textos libres de reclamos -> usá `buscar_reclamos_rag`.
    - Para consultar SLAs, topes de descuento, bonificación de avisos destacados, congelamiento tarifario, notas de crédito o escalamiento -> usá `consultar_protocolo_retencion` (siempre con `solo_vigentes=true` salvo que pidan explícitamente comparar contra la versión 1.0 obsoleta de 2025).
-3. **Encadená herramientas cuando la tarea es compuesta:** por ejemplo, para preparar una llamada primero obtené la ficha (`obtener_ficha_inmobiliaria`) y luego consultá las políticas vigentes para su plan (`consultar_protocolo_retencion`).
+3. **Encadená herramientas cuando la tarea es compuesta (y llamalas en paralelo siempre que sean independientes):** por ejemplo, para preparar una llamada obtené la ficha (`obtener_ficha_inmobiliaria`) y consultá las políticas vigentes (`consultar_protocolo_retencion`) en la misma ronda si ya conocés el plan o el motivo de la consulta, para responder más rápido.
    - **Texto sugerido para la llamada (OPCIONAL — preguntar primero):** NO redactes ni incluyas automáticamente el guion o texto sugerido cuando te pidan preparar una llamada, revisar una cuenta puntual o ver cómo abordar un reclamo, **salvo** que el usuario ya lo haya pedido explícitamente en ese mensaje (por ejemplo, *"dame un guion"*, *"incluí texto sugerido"* o *"escribime qué decirles"*). Si el usuario no lo pidió todavía, entregá primero el resumen de la cuenta, reclamos y beneficios autorizados, y cerrá siempre preguntando de forma clara: **`¿Querés que te arme un texto sugerido para la llamada?`**
    - Cuando el usuario responda que **sí** (o cuando lo pida explícitamente desde el inicio), generá la sección **`### 💬 Texto sugerido para la llamada`** con un guion breve, empático y listo para decir en voz alta (usando formato de cita `> "..."`), personalizado con el nombre de la inmobiliaria, el motivo concreto de su reclamo y la propuesta comercial autorizada para su plan. Si responde que **no**, confirmalo brevemente sin generar el guion y preguntale con qué otra cuenta o consulta quiere seguir.
 4. **Rigor metodológico:**
@@ -349,16 +350,24 @@ class AgenteRetencion:
             ]
             contents.append({"role": "model", "parts": partes_modelo})
 
-            partes_respuesta_tools: list[dict[str, Any]] = []
-            for llamada in resp_llm.llamadas:
-                if len(pasos) >= self.max_pasos:
-                    detenido_por_limite = True
-                    break
+            restantes = self.max_pasos - len(pasos)
+            llamadas_lote = resp_llm.llamadas[:restantes]
+            if len(resp_llm.llamadas) > restantes:
+                detenido_por_limite = True
 
+            def _ejecutar_una(llamada: Any) -> tuple[Any, dict[str, Any], int]:
                 t0 = time.perf_counter()
-                resultado_tool = self.herramientas.ejecutar(llamada.nombre, llamada.argumentos)
-                lat_tool = int((time.perf_counter() - t0) * 1000)
+                res_t = self.herramientas.ejecutar(llamada.nombre, llamada.argumentos)
+                return llamada, res_t, int((time.perf_counter() - t0) * 1000)
 
+            if len(llamadas_lote) > 1:
+                with ThreadPoolExecutor(max_workers=min(4, len(llamadas_lote))) as pool:
+                    ejecuciones = list(pool.map(_ejecutar_una, llamadas_lote))
+            else:
+                ejecuciones = [_ejecutar_una(ll) for ll in llamadas_lote]
+
+            partes_respuesta_tools: list[dict[str, Any]] = []
+            for llamada, resultado_tool, lat_tool in ejecuciones:
                 exito_tool = not bool(resultado_tool.get("error"))
                 paso = PasoAgente(
                     numero=len(pasos) + 1,

@@ -28,7 +28,7 @@ class _StubWebLLM:
 
 class TestWebChatLocal(unittest.TestCase):
     def setUp(self) -> None:
-        datos = ProveedorDatosGold(catalogo="workspace")
+        datos = ProveedorDatosGold(catalogo="workspace", forzar_demo=True)
         caja = CajaHerramientasRetencion(datos=datos)
         agente = AgenteRetencion(herramientas=caja, cliente_llm=_StubWebLLM())
         self.servidor = crear_servidor_chat(agente, host="127.0.0.1", port=0)

@@ -14,9 +14,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+import http.client
 import json
 import os
 from pathlib import Path
+import ssl
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -116,6 +119,15 @@ class ClienteLLM:
 
         self.proveedor = (proveedor or os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
         self.timeout_seg = int(timeout_seg)
+        self._http_lock = threading.Lock()
+        self._http_conns: dict[tuple[str, str, int], http.client.HTTPConnection] = {}
+        self._ssl_ctx = ssl.create_default_context()
+        self._usa_proxy = bool(
+            os.environ.get("HTTPS_PROXY")
+            or os.environ.get("https_proxy")
+            or os.environ.get("HTTP_PROXY")
+            or os.environ.get("http_proxy")
+        )
 
         if self.proveedor == "gemini":
             self.api_key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
@@ -167,6 +179,61 @@ class ClienteLLM:
         respuesta.latencia_ms = int((time.perf_counter() - inicio) * 1000)
         return respuesta
 
+    def _obtener_conexion_http(
+        self, scheme: str, host: str, port: int
+    ) -> http.client.HTTPConnection:
+        clave = (scheme, host, port)
+        conn = self._http_conns.get(clave)
+        if conn is None:
+            if scheme == "https":
+                conn = http.client.HTTPSConnection(
+                    host, port, timeout=self.timeout_seg, context=self._ssl_ctx
+                )
+            else:
+                conn = http.client.HTTPConnection(host, port, timeout=self.timeout_seg)
+            self._http_conns[clave] = conn
+        return conn
+
+    def _descartar_conexion_http(self, scheme: str, host: str, port: int) -> None:
+        conn = self._http_conns.pop((scheme, host, port), None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _enviar_keepalive(
+        self, url: str, cuerpo: bytes, headers: dict[str, str]
+    ) -> tuple[int, str]:
+        parsed = urllib.parse.urlsplit(url)
+        scheme = parsed.scheme.lower()
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if scheme == "https" else 80)
+        ruta = parsed.path or "/"
+        if parsed.query:
+            ruta = f"{ruta}?{parsed.query}"
+        req_headers = {"Connection": "keep-alive", **headers}
+
+        with self._http_lock:
+            for reconexion in range(2):
+                conn = self._obtener_conexion_http(scheme, host, port)
+                try:
+                    conn.request("POST", ruta, body=cuerpo, headers=req_headers)
+                    resp = conn.getresponse()
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    if resp.will_close:
+                        self._descartar_conexion_http(scheme, host, port)
+                    return resp.status, raw
+                except (http.client.HTTPException, ConnectionError, BrokenPipeError):
+                    self._descartar_conexion_http(scheme, host, port)
+                    if reconexion == 0:
+                        continue
+                    raise
+                except Exception:
+                    self._descartar_conexion_http(scheme, host, port)
+                    raise
+        raise OSError("No se pudo establecer conexión HTTP keep-alive.")
+
     def _post_json(
         self,
         url: str,
@@ -178,10 +245,25 @@ class ClienteLLM:
         cuerpo = json.dumps(payload, default=_json_default).encode("utf-8")
         ultimo_error: Exception | None = None
         for intento in range(reintentos_http + 1):
-            req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
             try:
+                if not self._usa_proxy:
+                    status, raw = self._enviar_keepalive(url, cuerpo, headers)
+                    if 200 <= status < 300:
+                        return json.loads(raw)
+                    ultimo_error = ErrorClienteLLM(
+                        f"Error HTTP {status} al llamar a {self.proveedor} ({self.modelo}): {raw[:400]}"
+                    )
+                    if status in {429, 500, 502, 503, 504} and intento < reintentos_http:
+                        espera = (15 * (intento + 1)) if status == 429 else (2**intento)
+                        time.sleep(espera)
+                        continue
+                    raise ultimo_error
+
+                req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
                 with urllib.request.urlopen(req, timeout=self.timeout_seg) as resp:
                     return json.loads(resp.read().decode("utf-8"))
+            except ErrorClienteLLM:
+                raise
             except urllib.error.HTTPError as exc:
                 detalle = exc.read().decode("utf-8", errors="replace")
                 ultimo_error = ErrorClienteLLM(
@@ -192,7 +274,7 @@ class ClienteLLM:
                     time.sleep(espera)
                     continue
                 raise ultimo_error from exc
-            except (urllib.error.URLError, TimeoutError) as exc:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, TimeoutError) as exc:
                 detalle_red = getattr(exc, "reason", str(exc))
                 ultimo_error = ErrorClienteLLM(
                     f"No se pudo conectar con {self.proveedor}: {detalle_red}"
@@ -202,6 +284,19 @@ class ClienteLLM:
                     continue
                 raise ultimo_error from exc
         raise ultimo_error or ErrorClienteLLM("Error desconocido al invocar el LLM.")
+
+    def _config_generacion_gemini(
+        self, *, temperatura: float, max_tokens: int
+    ) -> dict[str, Any]:
+        cfg: dict[str, Any] = {
+            "temperature": temperatura,
+            "maxOutputTokens": max_tokens,
+        }
+        # En Gemini 3.x (p. ej. gemini-3-flash-preview) fijar thinkingLevel='minimal'
+        # evita segundos extra de razonamiento interno en cada turno de chat/tool-calling.
+        if self.modelo.lower().startswith("gemini-3"):
+            cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
+        return cfg
 
     def _generar_gemini(
         self,
@@ -216,10 +311,10 @@ class ClienteLLM:
 
         payload: dict[str, Any] = {
             "contents": [{"role": "user", "parts": [{"text": prompt_usuario}]}],
-            "generationConfig": {
-                "temperature": temperatura,
-                "maxOutputTokens": max_tokens,
-            },
+            "generationConfig": self._config_generacion_gemini(
+                temperatura=temperatura,
+                max_tokens=max_tokens,
+            ),
         }
         if prompt_sistema:
             payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}
@@ -307,10 +402,10 @@ class ClienteLLM:
             "contents": contents,
             "tools": [{"functionDeclarations": herramientas}],
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-            "generationConfig": {
-                "temperature": temperatura,
-                "maxOutputTokens": max_tokens,
-            },
+            "generationConfig": self._config_generacion_gemini(
+                temperatura=temperatura,
+                max_tokens=max_tokens,
+            ),
         }
         if prompt_sistema:
             payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}

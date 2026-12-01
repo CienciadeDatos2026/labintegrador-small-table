@@ -66,26 +66,35 @@ class ResultadoRecuperacion:
 
 
 class RecuperadorBM25:
-    """Implementación pura de Okapi BM25 con soporte de filtros por metadata."""
+    """Implementación pura de Okapi BM25 con índice invertido y filtros por metadata."""
 
-    def __init__(self, chunks: list[Chunk], *, k1: float = 1.5, b: float = 0.75) -> None:
+    def __init__(
+        self,
+        chunks: list[Chunk],
+        *,
+        k1: float = 1.5,
+        b: float = 0.75,
+        _docs_tokens: list[list[str]] | None = None,
+    ) -> None:
         self.chunks = list(chunks)
         self.k1 = k1
         self.b = b
-        self._docs_tokens = [tokenizar_es(c.texto) for c in self.chunks]
+        self._docs_tokens = (
+            _docs_tokens if _docs_tokens is not None else [tokenizar_es(c.texto) for c in self.chunks]
+        )
         self._frecuencias = [Counter(toks) for toks in self._docs_tokens]
         self._longitudes = [len(toks) for toks in self._docs_tokens]
         self._avgdl = (sum(self._longitudes) / len(self._longitudes)) if self._longitudes else 1.0
 
-        df: Counter[str] = Counter()
-        for freq in self._frecuencias:
+        self._postings: dict[str, list[int]] = {}
+        for idx, freq in enumerate(self._frecuencias):
             for termino in freq:
-                df[termino] += 1
+                self._postings.setdefault(termino, []).append(idx)
 
         n_docs = len(self.chunks)
         self._idf: dict[str, float] = {
-            t: math.log(1.0 + (n_docs - freq_doc + 0.5) / (freq_doc + 0.5))
-            for t, freq_doc in df.items()
+            t: math.log(1.0 + (n_docs - len(doc_ids) + 0.5) / (len(doc_ids) + 0.5))
+            for t, doc_ids in self._postings.items()
         }
 
     def buscar(
@@ -99,8 +108,18 @@ class RecuperadorBM25:
         if not tokens_q:
             return []
 
+        # Solo evaluar documentos que contengan al menos un término de la consulta
+        candidatos: set[int] = set()
+        for t in tokens_q:
+            postings = self._postings.get(t)
+            if postings:
+                candidatos.update(postings)
+        if not candidatos:
+            return []
+
         resultados: list[ResultadoRecuperacion] = []
-        for idx, chunk in enumerate(self.chunks):
+        for idx in candidatos:
+            chunk = self.chunks[idx]
             if not cumple_filtros(chunk.metadata, filtros):
                 continue
             freq = self._frecuencias[idx]
@@ -121,27 +140,36 @@ class RecuperadorBM25:
 
 
 class RecuperadorTFIDF:
-    """Recuperador vectorial basado en similitud coseno sobre TF-IDF sublineal."""
+    """Recuperador vectorial basado en similitud coseno sobre TF-IDF sublineal con índice invertido."""
 
-    def __init__(self, chunks: list[Chunk]) -> None:
+    def __init__(
+        self,
+        chunks: list[Chunk],
+        *,
+        _docs_tokens: list[list[str]] | None = None,
+    ) -> None:
         self.chunks = list(chunks)
-        docs_tokens = [tokenizar_es(c.texto) for c in self.chunks]
+        docs_tokens = (
+            _docs_tokens if _docs_tokens is not None else [tokenizar_es(c.texto) for c in self.chunks]
+        )
         n_docs = len(self.chunks)
 
-        df: Counter[str] = Counter()
-        for toks in docs_tokens:
-            for t in set(toks):
-                df[t] += 1
+        self._postings: dict[str, list[int]] = {}
+        conteos: list[Counter[str]] = []
+        for idx, toks in enumerate(docs_tokens):
+            conteo = Counter(toks)
+            conteos.append(conteo)
+            for t in conteo:
+                self._postings.setdefault(t, []).append(idx)
 
         self._idf: dict[str, float] = {
-            t: math.log((1.0 + n_docs) / (1.0 + freq_doc)) + 1.0
-            for t, freq_doc in df.items()
+            t: math.log((1.0 + n_docs) / (1.0 + len(doc_ids))) + 1.0
+            for t, doc_ids in self._postings.items()
         }
 
         self._vectores: list[dict[str, float]] = []
         self._normas: list[float] = []
-        for toks in docs_tokens:
-            conteo = Counter(toks)
+        for conteo in conteos:
             vec = {
                 t: (1.0 + math.log(tf)) * self._idf[t]
                 for t, tf in conteo.items()
@@ -171,8 +199,17 @@ class RecuperadorTFIDF:
             return []
         norma_q = math.sqrt(sum(v * v for v in vec_q.values())) or 1.0
 
+        candidatos: set[int] = set()
+        for t in vec_q:
+            postings = self._postings.get(t)
+            if postings:
+                candidatos.update(postings)
+        if not candidatos:
+            return []
+
         resultados: list[ResultadoRecuperacion] = []
-        for idx, chunk in enumerate(self.chunks):
+        for idx in candidatos:
+            chunk = self.chunks[idx]
             if not cumple_filtros(chunk.metadata, filtros):
                 continue
             vec_d = self._vectores[idx]
@@ -192,8 +229,10 @@ class RecuperadorHibrido:
 
     def __init__(self, chunks: list[Chunk], *, k_rrf: int = 60) -> None:
         self.chunks = list(chunks)
-        self.bm25 = RecuperadorBM25(self.chunks)
-        self.tfidf = RecuperadorTFIDF(self.chunks)
+        # Tokenizar el corpus una sola vez para ambos índices
+        docs_tokens = [tokenizar_es(c.texto) for c in self.chunks]
+        self.bm25 = RecuperadorBM25(self.chunks, _docs_tokens=docs_tokens)
+        self.tfidf = RecuperadorTFIDF(self.chunks, _docs_tokens=docs_tokens)
         self.k_rrf = k_rrf
 
     def buscar(

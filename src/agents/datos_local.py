@@ -10,6 +10,7 @@ Permite que el Agente Copiloto de Retención y su chatbot web funcionen:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -17,6 +18,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import threading
 from typing import Any
 
 from src.rag.corpus import Chunk, cargar_reclamos_desde_registros
@@ -421,19 +423,26 @@ class ProveedorDatosGold:
         spark: Any | None = None,
         ruta_sqlite: str | Path | None = None,
         usar_demo_si_falta: bool = True,
+        forzar_demo: bool = False,
     ) -> None:
         self.catalogo = catalogo.strip() or "workspace"
         self.spark = spark
         self._conn: sqlite3.Connection | None = None
+        self._sql_lock = threading.Lock()
+        self._cache_valores_ejemplo: dict[str, Any] | None = None
 
-        if spark is not None:
+        if spark is not None and not forzar_demo:
             self.modo = "databricks_spark"
             self.origen_descripcion = f"Databricks Unity Catalog ({self.catalogo}.gold)"
         else:
             ruta = Path(ruta_sqlite) if ruta_sqlite is not None else RUTA_SQLITE_DEFECTO
-            if ruta.is_file():
+            if not forzar_demo and ruta.is_file():
                 self._conn = sqlite3.connect(str(ruta), check_same_thread=False)
                 self._conn.row_factory = sqlite3.Row
+                # Optimizaciones de solo lectura para consultas rápidas sobre snapshot Gold local
+                self._conn.execute("PRAGMA temp_store = MEMORY")
+                self._conn.execute("PRAGMA cache_size = -64000")
+                self._conn.execute("PRAGMA mmap_size = 268435456")
                 self.modo = "sqlite_exportado"
                 self.origen_descripcion = f"Snapshot local Gold ({ruta.name})"
             elif usar_demo_si_falta:
@@ -448,10 +457,18 @@ class ProveedorDatosGold:
 
     def resumen_datos(self) -> dict[str, Any]:
         """Devuelve conteos básicos de las tablas Gold conectadas."""
-        conteos: dict[str, int] = {}
-        for tabla in ("dim_inmobiliaria", "fact_reclamo", "fact_consulta", "corpus_protocolo_retencion"):
+        tablas = ("dim_inmobiliaria", "fact_reclamo", "fact_consulta", "corpus_protocolo_retencion")
+
+        def _contar(tabla: str) -> tuple[str, int]:
             _, filas = self.ejecutar_sql(f"SELECT COUNT(*) AS n FROM {self.catalogo}.gold.{tabla}")
-            conteos[tabla] = int(filas[0]["n"]) if filas else 0
+            return tabla, int(filas[0]["n"]) if filas else 0
+
+        if self.spark is not None:
+            with ThreadPoolExecutor(max_workers=len(tablas)) as pool:
+                conteos = dict(pool.map(_contar, tablas))
+        else:
+            conteos = dict(_contar(t) for t in tablas)
+
         return {
             "modo": self.modo,
             "origen": self.origen_descripcion,
@@ -467,9 +484,10 @@ class ProveedorDatosGold:
 
         assert self._conn is not None
         sql_sqlite = _adaptar_spark_sql_a_sqlite(sql, catalogo=self.catalogo)
-        cur = self._conn.execute(sql_sqlite)
-        columnas = [desc[0] for desc in (cur.description or [])]
-        filas = [dict(fila) for fila in cur.fetchall()]
+        with self._sql_lock:
+            cur = self._conn.execute(sql_sqlite)
+            columnas = [desc[0] for desc in (cur.description or [])]
+            filas = [dict(fila) for fila in cur.fetchall()]
         return columnas, filas
 
     def crear_ejecutor_sql(self) -> EjecutorSQL:
@@ -532,20 +550,11 @@ class ProveedorDatosGold:
         return cargar_reclamos_desde_registros(filas)
 
     def obtener_valores_ejemplo(self) -> dict[str, Any]:
-        """Devuelve valores distintos y conteos Gold para enriquecer el prompt Text-to-SQL."""
-        conteos: dict[str, int] = {}
-        for tabla in _TABLAS_GOLD:
-            if tabla == "corpus_protocolo_retencion":
-                continue
-            _, filas = self.ejecutar_sql(f"SELECT COUNT(*) AS n FROM {self.catalogo}.gold.{tabla}")
-            conteos[tabla] = int(filas[0]["n"]) if filas else 0
+        """Devuelve valores distintos y conteos Gold (cacheados en memoria) para Text-to-SQL."""
+        if self._cache_valores_ejemplo is not None:
+            return self._cache_valores_ejemplo
 
-        _, rf = self.ejecutar_sql(
-            f"SELECT MIN(fecha) AS min_f, MAX(fecha) AS max_f FROM {self.catalogo}.gold.dim_fecha"
-        )
-        rango = {"min": str(rf[0]["min_f"]), "max": str(rf[0]["max_f"])} if rf else {"min": None, "max": None}
-
-        valores: dict[str, list[str]] = {}
+        tablas_contar = [t for t in _TABLAS_GOLD if t != "corpus_protocolo_retencion"]
         pares = [
             ("dim_inmobiliaria", "plan"),
             ("dim_inmobiliaria", "provincia"),
@@ -554,19 +563,45 @@ class ProveedorDatosGold:
             ("dim_canal", "canal"),
             ("fact_consulta", "sistema_origen"),
         ]
-        for tabla, col in pares:
+
+        def _contar(tabla: str) -> tuple[str, int]:
+            _, filas = self.ejecutar_sql(f"SELECT COUNT(*) AS n FROM {self.catalogo}.gold.{tabla}")
+            return tabla, int(filas[0]["n"]) if filas else 0
+
+        def _distintos(par: tuple[str, str]) -> tuple[str, list[str]]:
+            tabla, col = par
             _, rows = self.ejecutar_sql(
                 f"SELECT DISTINCT {col} AS v FROM {self.catalogo}.gold.{tabla} "
                 f"WHERE {col} IS NOT NULL ORDER BY v LIMIT 20"
             )
-            valores[f"{tabla}.{col}"] = [str(r["v"]) for r in rows]
+            return f"{tabla}.{col}", [str(r["v"]) for r in rows]
 
-        return {
+        def _rango_fechas() -> dict[str, str | None]:
+            _, rf = self.ejecutar_sql(
+                f"SELECT MIN(fecha) AS min_f, MAX(fecha) AS max_f FROM {self.catalogo}.gold.dim_fecha"
+            )
+            return {"min": str(rf[0]["min_f"]), "max": str(rf[0]["max_f"])} if rf else {"min": None, "max": None}
+
+        if self.spark is not None:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                fut_rango = pool.submit(_rango_fechas)
+                futs_conteos = [pool.submit(_contar, t) for t in tablas_contar]
+                futs_valores = [pool.submit(_distintos, p) for p in pares]
+                rango = fut_rango.result()
+                conteos = dict(f.result() for f in futs_conteos)
+                valores = dict(f.result() for f in futs_valores)
+        else:
+            conteos = dict(_contar(t) for t in tablas_contar)
+            rango = _rango_fechas()
+            valores = dict(_distintos(p) for p in pares)
+
+        self._cache_valores_ejemplo = {
             "catalogo": self.catalogo,
             "valores_distintos": valores,
             "rango_fechas": rango,
             "conteos": conteos,
         }
+        return self._cache_valores_ejemplo
 
 
 def exportar_gold_a_sqlite(
