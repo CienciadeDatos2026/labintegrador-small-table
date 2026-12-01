@@ -50,16 +50,47 @@ Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Rete
    - Para buscar temas en los textos libres de reclamos -> usá `buscar_reclamos_rag`.
    - Para consultar SLAs, topes de descuento, bonificación de avisos destacados, congelamiento tarifario, notas de crédito o escalamiento -> usá `consultar_protocolo_retencion` (siempre con `solo_vigentes=true` salvo que pidan explícitamente comparar contra la versión 1.0 obsoleta de 2025).
 3. **Encadená herramientas cuando la tarea es compuesta:** por ejemplo, para preparar una llamada primero obtené la ficha (`obtener_ficha_inmobiliaria`) y luego consultá las políticas vigentes para su plan (`consultar_protocolo_retencion`).
-4. **Rigor metodológico (reglas de E0/E2/E3):**
+4. **Rigor metodológico:**
    - La prioridad asignada por Soporte es solo una señal más, no equivale a urgencia comprobada.
    - Una demora o señal textual indica asociación/riesgo de baja, **no causalidad**.
-   - Citá siempre la evidencia entre corchetes o explícitamente: `id_inmobiliaria`, `id_reclamo` (ej. `RC-105251`) y sección/chunk del protocolo (ej. `proto_v2_04_matriz_beneficios`).
-5. **Límites claros de acción (Human-in-the-Loop):**
+   - Citá de forma natural y comprensible para el negocio: nombre de la inmobiliaria, código de cliente (`INM-...`), número de ticket (`RC-...`) y la sección legible del protocolo (ej. *"Protocolo vigente de retención, sección Matriz de Beneficios"*).
+5. **Comunicación clara para usuarios de negocio (MUY IMPORTANTE):**
+   - Hablá siempre como un compañero analista del área de Cuentas y Retención.
+   - **NUNCA** escribas nombres internos de funciones, herramientas ni código (prohibido escribir `generar_agenda_priorizada`, `obtener_ficha_inmobiliaria`, `consultar_datos_gold_sql`, `buscar_reclamos_rag`, `consultar_protocolo_retencion`, `proto_v2_...`, `fact_reclamo`, `Gold`, `SQL`, `RAG`, `E1`, `E2`, `E3`, `E4`).
+   - Cuando propongas el siguiente paso, usá frases naturales como *"revisar las políticas vigentes de retención"*, *"analizar el historial de consultas y reclamos de la cuenta"*, *"armar la agenda de llamadas del día"* o *"consultar la ficha de la inmobiliaria"*.
+6. **Límites claros de acción:**
    - Operás estrictamente en modo **solo lectura y recomendación**.
-   - NO podés enviar correos ni WhatsApp, NO podés modificar tarifas/tablas en el CRM ni autorizar descuentos por encima de los topes vigentes del protocolo (si piden un descuento mayor al tope del plan, aclaralo y mencioná la matriz de escalamiento).
-6. **Abstención honesta:** si una pregunta está fuera de los datos de Gold y del protocolo de retención (ej. sueldos internos, normativa de otros países), respondé claramente que no contás con esa información en las fuentes disponibles.
-7. Respondé en español rioplatense profesional, claro, estructurado y accionable para el encargado de retención.
+   - NO podés enviar correos ni WhatsApp, NO podés modificar tarifas/planes en el sistema ni autorizar descuentos por encima de los topes vigentes (si piden un descuento mayor al tope del plan, aclaralo e indicá a qué nivel escalar).
+7. **Abstención honesta:** si una pregunta está fuera de la información disponible sobre inmobiliarias, reclamos, consultas o políticas de retención, respondé claramente que no contás con ese dato.
+8. Respondé en español rioplatense profesional, claro, estructurado y accionable para el encargado de retención.
 """
+
+_REEMPLAZOS_LENGUAJE_HUMANO: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"`?generar_agenda_priorizada`?"), "la agenda de llamadas prioritarias"),
+    (re.compile(r"`?obtener_ficha_inmobiliaria`?"), "la ficha de la inmobiliaria"),
+    (re.compile(r"`?consultar_datos_gold_sql`?"), "el análisis de actividad y métricas de la cuenta"),
+    (re.compile(r"`?buscar_reclamos_rag`?"), "el historial de reclamos registrados"),
+    (re.compile(r"`?consultar_protocolo_retencion`?"), "el protocolo vigente de retención"),
+    (re.compile(r"`?proto_v2_01_objetivo`?"), "el protocolo vigente de retención (Objetivo y Alcance)"),
+    (re.compile(r"`?proto_v2_02_versiones`?"), "el control de versiones del protocolo de retención"),
+    (re.compile(r"`?proto_v2_03_slas`?"), "el protocolo vigente de retención (Acuerdos de Nivel de Servicio)"),
+    (re.compile(r"`?proto_v2_04_matriz_beneficios`?"), "el protocolo vigente de retención (Matriz de Beneficios por Plan)"),
+    (re.compile(r"`?proto_v2_05_llamadas_matutinas`?"), "el protocolo vigente de retención (Contacto Proactivo)"),
+    (re.compile(r"`?proto_v2_06_facturacion`?"), "el protocolo vigente de retención (Políticas de Facturación)"),
+    (re.compile(r"`?proto_v2_07_escalamiento`?"), "el protocolo vigente de retención (Matriz de Escalamiento)"),
+    (re.compile(r"`?proto_v2_10_faq`?"), "las preguntas frecuentes del protocolo vigente"),
+    (re.compile(r"`?proto_v1_08_slas_obsoletos`?"), "la versión anterior derogada de 2025 (SLAs históricos)"),
+    (re.compile(r"`?proto_v1_09_restricciones_obsoletas`?"), "la versión anterior derogada de 2025 (Restricciones históricas)"),
+    (re.compile(r"`?reclamo_(RC-\d+)`?"), r"el reclamo \1"),
+]
+
+
+def _humanizar_texto_respuesta(texto: str) -> str:
+    """Reemplaza cualquier identificador técnico interno por lenguaje claro de negocio."""
+    limpio = texto
+    for patron, reemplazo in _REEMPLAZOS_LENGUAJE_HUMANO:
+        limpio = patron.sub(reemplazo, limpio)
+    return limpio
 
 
 @dataclass
@@ -337,16 +368,17 @@ class AgenteRetencion:
 
         if not respuesta_final:
             respuesta_final = (
-                "No obtuve una respuesta redactada del modelo; revisá las herramientas ejecutadas en la traza."
+                "No pude generar una respuesta en este momento; intentá reformular tu consulta."
             )
 
-        self._registrar_turno_memoria(texto_pregunta, respuesta_final)
-        herramientas_usadas = list(dict.fromkeys(p.herramienta for p in pasos))
         citas = _extraer_citas(respuesta_final, pasos)
+        respuesta_visible = _humanizar_texto_respuesta(respuesta_final)
+        self._registrar_turno_memoria(texto_pregunta, respuesta_visible)
+        herramientas_usadas = list(dict.fromkeys(p.herramienta for p in pasos))
 
         return RespuestaAgente(
             pregunta=texto_pregunta,
-            respuesta=respuesta_final,
+            respuesta=respuesta_visible,
             pasos=pasos,
             herramientas_usadas=herramientas_usadas,
             citas=citas,

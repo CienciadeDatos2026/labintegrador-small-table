@@ -31,8 +31,7 @@ DIR_STATIC = Path(__file__).resolve().parent / "static"
 MODELOS_DISPONIBLES = [
     {"id": "gemini-3.1-flash-lite", "etiqueta": "Gemini 3.1 Flash Lite (Rápido)"},
     {"id": "gemini-3-flash-preview", "etiqueta": "Gemini 3 Flash (Equilibrado)"},
-    {"id": "gemini-3.1-pro-preview", "etiqueta": "Gemini 3.1 Pro (Máxima precisión)"},
-    {"id": "gemini-flash-latest", "etiqueta": "Gemini Flash Latest"},
+    {"id": "gemini-flash-lite-latest", "etiqueta": "Gemini Flash Lite Latest"},
 ]
 
 

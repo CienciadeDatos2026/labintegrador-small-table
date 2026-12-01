@@ -147,6 +147,30 @@ class TestAgenteRetencion(unittest.TestCase):
         self.assertTrue(res.detenido_por_limite)
         self.assertEqual(len(res.pasos), 2)
 
+    def test_humaniza_nombres_tecnicos_de_herramientas_y_chunks_en_respuesta(self) -> None:
+        stub = _ClienteLLMAgenteStub(
+            [
+                RespuestaConHerramientas(
+                    texto=(
+                        "¿Querés que revise `consultar_protocolo_retencion` o analice la cuenta "
+                        "con `consultar_datos_gold_sql` según `proto_v2_04_matriz_beneficios`?"
+                    ),
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                )
+            ]
+        )
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub)
+        res = agente.responder("¿Qué podemos hacer?")
+
+        self.assertNotIn("consultar_protocolo_retencion", res.respuesta)
+        self.assertNotIn("consultar_datos_gold_sql", res.respuesta)
+        self.assertNotIn("proto_v2_04_matriz_beneficios", res.respuesta)
+        self.assertIn("protocolo vigente de retención", res.respuesta)
+        # Las citas técnicas internas se preservan para observabilidad y auditoría
+        self.assertIn("proto_v2_04_matriz_beneficios", res.citas)
+
 
 if __name__ == "__main__":
     unittest.main()
