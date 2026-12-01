@@ -51,6 +51,8 @@ class TestWebChatLocal(unittest.TestCase):
             self.assertIn("Asistente de Retención", html)
             self.assertIn("Espere...", html)
             self.assertNotIn("Ver traza", html)
+            self.assertIn("choice-btn yes", html)
+            self.assertIn("No, gracias", html)
 
         with urllib.request.urlopen(f"{base}/static/mascota.jpg") as r:
             self.assertEqual(r.status, 200)
@@ -83,6 +85,7 @@ class TestWebChatLocal(unittest.TestCase):
             chat = json.loads(r.read().decode("utf-8"))
             self.assertIn("INM-104", chat["respuesta"])
             self.assertFalse(chat["guardrail_activado"])
+            self.assertFalse(chat["ofrece_texto_sugerido"])
 
         req_reset = urllib.request.Request(f"{base}/api/reset", data=b"{}", method="POST")
         with urllib.request.urlopen(req_reset) as r:

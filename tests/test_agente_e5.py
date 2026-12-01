@@ -195,6 +195,39 @@ class TestAgenteRetencion(unittest.TestCase):
         self.assertEqual(serializado["tarifa"], 330000.5)
         self.assertEqual(serializado["fecha"], "2026-07-31")
 
+    def test_ofrece_texto_sugerido_es_opcional_y_se_detecta_en_respuesta(self) -> None:
+        stub = _ClienteLLMAgenteStub(
+            [
+                RespuestaConHerramientas(
+                    texto=(
+                        "Juárez & Medina está en Plan Premium y podés ofrecer hasta 30% de descuento.\n\n"
+                        "¿Querés que te arme un texto sugerido para la llamada?"
+                    ),
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+                RespuestaConHerramientas(
+                    texto=(
+                        "### 💬 Texto sugerido para la llamada\n\n"
+                        '> "Hola, te llamo de Properati para resolver el reclamo de facturación..."'
+                    ),
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+            ]
+        )
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub)
+
+        r1 = agente.responder("Preparame la llamada con Juárez & Medina")
+        self.assertTrue(r1.ofrece_texto_sugerido)
+        self.assertTrue(r1.a_dict()["ofrece_texto_sugerido"])
+
+        r2 = agente.responder("Sí, armame el texto sugerido para la llamada.")
+        self.assertFalse(r2.ofrece_texto_sugerido)
+        self.assertFalse(r2.a_dict()["ofrece_texto_sugerido"])
+
 
 if __name__ == "__main__":
     unittest.main()

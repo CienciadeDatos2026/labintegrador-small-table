@@ -50,7 +50,8 @@ Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Rete
    - Para buscar temas en los textos libres de reclamos -> usá `buscar_reclamos_rag`.
    - Para consultar SLAs, topes de descuento, bonificación de avisos destacados, congelamiento tarifario, notas de crédito o escalamiento -> usá `consultar_protocolo_retencion` (siempre con `solo_vigentes=true` salvo que pidan explícitamente comparar contra la versión 1.0 obsoleta de 2025).
 3. **Encadená herramientas cuando la tarea es compuesta:** por ejemplo, para preparar una llamada primero obtené la ficha (`obtener_ficha_inmobiliaria`) y luego consultá las políticas vigentes para su plan (`consultar_protocolo_retencion`).
-   - **Texto sugerido para la llamada (OBLIGATORIO al preparar contactos):** Siempre que te pidan preparar una llamada, dar ideas para abordar a un cliente o cómo encarar un reclamo con una inmobiliaria, incluí al final una sección **`### 💬 Texto sugerido para la llamada`** con un guion breve, empático y listo para decir en voz alta (usando formato de cita `> "..."`), personalizado con el nombre de la inmobiliaria, el motivo concreto de su reclamo y la propuesta comercial autorizada para su plan.
+   - **Texto sugerido para la llamada (OPCIONAL — preguntar primero):** NO redactes ni incluyas automáticamente el guion o texto sugerido cuando te pidan preparar una llamada, revisar una cuenta puntual o ver cómo abordar un reclamo, **salvo** que el usuario ya lo haya pedido explícitamente en ese mensaje (por ejemplo, *"dame un guion"*, *"incluí texto sugerido"* o *"escribime qué decirles"*). Si el usuario no lo pidió todavía, entregá primero el resumen de la cuenta, reclamos y beneficios autorizados, y cerrá siempre preguntando de forma clara: **`¿Querés que te arme un texto sugerido para la llamada?`**
+   - Cuando el usuario responda que **sí** (o cuando lo pida explícitamente desde el inicio), generá la sección **`### 💬 Texto sugerido para la llamada`** con un guion breve, empático y listo para decir en voz alta (usando formato de cita `> "..."`), personalizado con el nombre de la inmobiliaria, el motivo concreto de su reclamo y la propuesta comercial autorizada para su plan. Si responde que **no**, confirmalo brevemente sin generar el guion y preguntale con qué otra cuenta o consulta quiere seguir.
 4. **Rigor metodológico:**
    - La prioridad asignada por Soporte es solo una señal más, no equivale a urgencia comprobada.
    - Una demora o señal textual indica asociación/riesgo de baja, **no causalidad**.
@@ -94,12 +95,30 @@ _REEMPLAZOS_LENGUAJE_HUMANO: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
+_RE_OFRECE_TEXTO_SUGERIDO = re.compile(
+    r"¿[^\n?]{0,140}(?:texto sugerido|guion(?:\s+de\s+llamada|\s+sugerido)?)[^\n?]{0,80}\?",
+    re.IGNORECASE,
+)
+
+
 def _humanizar_texto_respuesta(texto: str) -> str:
     """Reemplaza cualquier identificador técnico interno por lenguaje claro de negocio."""
     limpio = texto
     for patron, reemplazo in _REEMPLAZOS_LENGUAJE_HUMANO:
         limpio = patron.sub(reemplazo, limpio)
     return limpio
+
+
+def _detectar_oferta_texto_sugerido(texto: str) -> bool:
+    """Indica si el asistente le ofreció al usuario generar el texto sugerido de llamada."""
+    if not texto:
+        return False
+    ya_incluye_guion = any(
+        linea.lstrip().startswith(">") for linea in texto.splitlines()
+    ) or "texto sugerido para la llamada" in texto.lower().split("¿")[0]
+    if ya_incluye_guion:
+        return False
+    return bool(_RE_OFRECE_TEXTO_SUGERIDO.search(texto))
 
 
 @dataclass
@@ -126,6 +145,7 @@ class RespuestaAgente:
     citas: list[str] = field(default_factory=list)
     guardrail_activado: bool = False
     detenido_por_limite: bool = False
+    ofrece_texto_sugerido: bool = False
     latencia_total_ms: int = 0
     tokens_entrada: int = 0
     tokens_salida: int = 0
@@ -140,6 +160,7 @@ class RespuestaAgente:
             "citas": self.citas,
             "guardrail_activado": self.guardrail_activado,
             "detenido_por_limite": self.detenido_por_limite,
+            "ofrece_texto_sugerido": self.ofrece_texto_sugerido,
             "latencia_total_ms": self.latencia_total_ms,
             "tokens_entrada": self.tokens_entrada,
             "tokens_salida": self.tokens_salida,
@@ -381,6 +402,7 @@ class AgenteRetencion:
 
         citas = _extraer_citas(respuesta_final, pasos)
         respuesta_visible = _humanizar_texto_respuesta(respuesta_final)
+        ofrece_guion = _detectar_oferta_texto_sugerido(respuesta_visible)
         self._registrar_turno_memoria(texto_pregunta, respuesta_visible)
         herramientas_usadas = list(dict.fromkeys(p.herramienta for p in pasos))
 
@@ -392,6 +414,7 @@ class AgenteRetencion:
             citas=citas,
             guardrail_activado=False,
             detenido_por_limite=detenido_por_limite,
+            ofrece_texto_sugerido=ofrece_guion,
             latencia_total_ms=int((time.perf_counter() - inicio_total) * 1000),
             tokens_entrada=tokens_in,
             tokens_salida=tokens_out,

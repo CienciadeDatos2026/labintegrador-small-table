@@ -339,6 +339,47 @@
     }
     .script-copy-btn:hover { background: var(--surface-soft); }
 
+    .choice-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .choice-btn {
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .choice-btn.yes {
+      background: var(--accent);
+      color: #fff;
+      border: 1px solid var(--accent-dark);
+    }
+    .choice-btn.yes:hover:not(:disabled) { background: var(--accent-dark); }
+    .choice-btn.no {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .choice-btn.no:hover:not(:disabled) {
+      background: #e7e3f7;
+      border-color: var(--lavender);
+    }
+    .choice-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .choice-btn.selected {
+      opacity: 1;
+      box-shadow: 0 0 0 2px var(--lavender);
+    }
+
     /* Typing animation */
     .typing {
       display: inline-flex;
@@ -566,7 +607,7 @@
         } else if (/^[-*]\s+/.test(line)) {
           if (!inUl) { html += '<ul>'; inUl = true; }
           html += `<li>${renderInline(line.replace(/^[-*]\s+/, ''))}</li>`;
-        } else if (/^---+$/.test(line)) {
+        } else if (/^(?:---+|\*\*\*+)$/.test(line)) {
           flushList();
           html += '<hr style="border:none;border-top:1px solid #e5e2f2;margin:10px 0;"/>';
         } else {
@@ -580,7 +621,7 @@
       return html;
     }
 
-    function addMessage(role, text) {
+    function addMessage(role, text, options = {}) {
       const row = document.createElement('div');
       row.className = `msg-row ${role}`;
 
@@ -592,7 +633,15 @@
         ? renderMarkdown(text)
         : `<p>${escapeHtml(text)}</p>`;
 
-      row.innerHTML = `${avatar}<div class="bubble">${content}</div>`;
+      const choiceHtml = (role === 'bot' && options.ofreceTextoSugerido)
+        ? `
+          <div class="choice-bar" role="group" aria-label="Elegir si generar texto sugerido para la llamada">
+            <button type="button" class="choice-btn yes" data-choice="Sí, armame el texto sugerido para la llamada.">✓ Sí, armame el texto sugerido</button>
+            <button type="button" class="choice-btn no" data-choice="No, gracias, no necesito el texto sugerido.">✕ No, gracias</button>
+          </div>`
+        : '';
+
+      row.innerHTML = `${avatar}<div class="bubble">${content}${choiceHtml}</div>`;
       row.querySelectorAll('.script-copy-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           try {
@@ -602,6 +651,15 @@
           } catch (_) {
             btn.textContent = 'Seleccioná el texto';
           }
+        });
+      });
+      const choiceButtons = row.querySelectorAll('.choice-btn');
+      choiceButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (sendBtn.disabled) return;
+          choiceButtons.forEach(b => { b.disabled = true; });
+          btn.classList.add('selected');
+          sendMessage(btn.dataset.choice || '');
         });
       });
       messagesEl.appendChild(row);
@@ -674,6 +732,7 @@
     async function sendMessage(text) {
       const clean = text.trim();
       if (!clean) return;
+      document.querySelectorAll('.choice-btn:not(:disabled)').forEach(b => { b.disabled = true; });
       addMessage('user', clean);
       inputEl.value = '';
       sendBtn.disabled = true;
@@ -690,7 +749,9 @@
         if (!res.ok) {
           addMessage('bot', `⚠️ ${data.error || 'No se pudo procesar la consulta.'}`);
         } else {
-          addMessage('bot', data.respuesta);
+          addMessage('bot', data.respuesta, {
+            ofreceTextoSugerido: Boolean(data.ofrece_texto_sugerido),
+          });
         }
       } catch (err) {
         removeTypingIndicator();
