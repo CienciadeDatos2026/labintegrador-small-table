@@ -51,6 +51,7 @@ class TestHerramientasAgente(unittest.TestCase):
         res = self.caja.generar_agenda_priorizada(mostrar_todas=True)
         self.assertGreater(len(res["agenda"]), 10)
         self.assertEqual(len(res["agenda"]), res["total_cuentas_con_senales"])
+        self.assertIn("90 días", res["ventana_evaluacion"])
 
     def test_tool1_filtra_por_provincia_y_plan(self) -> None:
         res = self.caja.generar_agenda_priorizada(limite=5, provincia="Buenos Aires", plan="Profesional")

@@ -178,12 +178,7 @@ class CajaHerramientasRetencion:
                 "nota_metodologica": "No se encontraron inmobiliarias activas para los filtros solicitados.",
             }
 
-        # 2) Reclamos de cuentas activas (últimos 90d + abiertos por defecto; o todos si mostrar_todas=True)
-        filtro_ventana = (
-            ""
-            if mostrar_todas
-            else f"AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')"
-        )
+        # 2) Reclamos abiertos y de los últimos 90 días de cuentas activas (ventana definida por el equipo en E2/E3)
         _, reclamos_raw = self.datos.ejecutar_sql(
             f"""
             SELECT
@@ -206,7 +201,7 @@ class CajaHerramientasRetencion:
               ON r.categoria_sk = c.categoria_sk
             WHERE i.es_actual = true
               AND i.fecha_baja IS NULL
-              {filtro_ventana}
+              AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')
             """
         )
 
@@ -339,14 +334,24 @@ class CajaHerramientasRetencion:
 
         return {
             "fecha_corte": fecha_corte_str,
-            "filtros": {"provincia": provincia, "plan": plan, "limite": top_n},
+            "ventana_evaluacion": (
+                f"Reclamos abiertos y actividad de los últimos 90 días "
+                f"(desde {inicio_90d} hasta {fecha_corte_str}), ventana operativa "
+                f"definida por el equipo para detectar señales de riesgo de baja."
+            ),
+            "filtros": {
+                "provincia": provincia,
+                "plan": plan,
+                "limite": top_n,
+                "mostrar_todas": bool(mostrar_todas),
+            },
             "capacidad_maxima_diaria": 10,
             "total_cuentas_con_senales": len(evaluadas),
             "agenda": agenda,
             "nota_metodologica": (
-                "Priorización determinista basada en Gold (E1), actividad/recencia (E2) y "
-                "reglas textuales de reclamos (E3). Representa señal de riesgo para revisión "
-                "humana, no causalidad ni certeza de baja."
+                "Priorización determinista sobre reclamos abiertos y últimos 90 días combinando "
+                "Gold (E1), actividad/recencia (E2) y reglas textuales de reclamos (E3). "
+                "Representa señal de riesgo para revisión humana, no causalidad ni certeza de baja."
             ),
         }
 
