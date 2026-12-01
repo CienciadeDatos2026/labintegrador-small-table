@@ -78,7 +78,7 @@ Los requisitos, parámetros y pasos de ejecución se detallan en la [guía de E1
 
 ## 🤖 Levantar el Agente (Chatbot Web) en local
 
-El Agente Copiloto de Retención (Entrega 5) puede correrse **100 % en local** sin Databricks y **sin instalar dependencias externas**: solo necesitás **Python 3.10+** y una **API key gratuita de Google Gemini** (el chatbot trae incorporada una base SQLite reproducible con el esquema Gold y el protocolo vigente).
+El Agente Copiloto de Retención (Entrega 5) puede correrse en tu computadora con **todos los datos reales de la capa Gold** (`2.508` inmobiliarias, `5.285` reclamos, `929.429` consultas y protocolo vigente) y **sin instalar paquetes externos** (solo Python 3.10+ y tu propia API key gratuita de Google Gemini).
 
 ### 1. Cómo conseguir tu propia API key gratuita de Google (Gemini)
 
@@ -96,18 +96,29 @@ El Agente Copiloto de Retención (Entrega 5) puede correrse **100 % en local** s
 
 > 🔒 **Seguridad:** el archivo `.env` figura en `.gitignore` y **nunca** debe subirse a Git ni compartirse públicamente.
 
-### 2. Ejecutar el chatbot
+### 2. Conectar todos los datos reales de Gold
 
-Desde la raíz del repositorio, corré un único comando:
+Como `data/` está excluido de Git (los datos de Properati no se suben al repositorio), elegí una de estas dos formas para usar **la base completa de Gold**:
+
+- **Opción 1 — Snapshot real completo en local (recomendado para la demo, respuesta en milisegundos):**
+  1. En Databricks, abrí `notebooks/E5-agentes/01_evaluacion_agente.py`, cambiá el widget **`Exportar snapshot SQLite`** a **`si`** y ejecutá la última celda.
+  2. Descargá el archivo generado `data/gold/gold_local.sqlite` y ubicalo en la carpeta local `data/gold/gold_local.sqlite` (ignorado por Git).
+  3. Corré `python iniciar_chatbot.py`: el agente lo detecta automáticamente y carga las **2.508 inmobiliarias, 5.285 reclamos y 929.429 consultas reales**.
+- **Opción 2 — Conexión en vivo a Databricks Serverless:**
+  Con tu sesión de Databricks autenticada y el entorno `.venv` (`databricks-connect`), ejecutá:
+  ```bash
+  python iniciar_chatbot.py --databricks
+  ```
+
+> ℹ️ Si corrés `python iniciar_chatbot.py` sin `data/gold/gold_local.sqlite` ni `--databricks`, el servidor avisa por consola y arranca con una **muestra mínima de prueba (15 cuentas)** pensada únicamente para pruebas rápidas de interfaz y tests unitarios offline.
+
+### 3. Comandos útiles
 
 ```bash
-python iniciar_chatbot.py
+python iniciar_chatbot.py                  # Levanta http://127.0.0.1:8000 y abre el navegador
+python iniciar_chatbot.py --port 8080      # Cambiar de puerto
+python iniciar_chatbot.py --no-browser     # Iniciar sin abrir el navegador automáticamente
+python -m unittest discover -s tests       # Correr las pruebas automatizadas
 ```
-
-El servidor se levanta en `http://127.0.0.1:8000` y abre automáticamente el chat en tu navegador. Opciones útiles:
-
-- Cambiar de puerto: `python iniciar_chatbot.py --port 8080`
-- Iniciar sin abrir navegador automáticamente: `python iniciar_chatbot.py --no-browser`
-- Correr las pruebas automatizadas del repositorio: `python -m unittest discover -s tests`
 
 Para el detalle técnico y las evaluaciones en Databricks, consultá [asistente.md](asistente.md) (Entrega 4) y [agente.md](agente.md) (Entrega 5).

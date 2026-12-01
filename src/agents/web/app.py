@@ -24,6 +24,7 @@ from typing import Any
 import webbrowser
 
 from src.agents.agente import AgenteRetencion
+from src.agents.datos_local import crear_sesion_databricks
 from src.text_to_sql.cliente_llm import ErrorClienteLLM
 
 DIR_STATIC = Path(__file__).resolve().parent / "static"
@@ -92,6 +93,8 @@ def crear_servidor_chat(
                         "modelos_disponibles": MODELOS_DISPONIBLES,
                         "herramientas": [h["name"] for h in agente.herramientas.especificaciones_gemini()],
                         "turnos_en_memoria": len(agente.historial) // 2,
+                        "modo_datos": agente.herramientas.datos.modo,
+                        "origen_datos": agente.herramientas.datos.origen_descripcion,
                     }
                 )
                 return
@@ -163,7 +166,22 @@ def main() -> None:
     parser.add_argument(
         "--sqlite",
         default=None,
-        help="Ruta opcional a un snapshot SQLite de Gold (si se omite usa data/gold/gold_local.sqlite o demo local).",
+        help="Ruta opcional a un snapshot SQLite real de Gold (defecto: data/gold/gold_local.sqlite).",
+    )
+    parser.add_argument(
+        "--databricks",
+        action="store_true",
+        help="Conectar en vivo a Databricks Serverless (<catalogo>.gold) usando databricks-connect.",
+    )
+    parser.add_argument(
+        "--catalogo",
+        default="workspace",
+        help="Catálogo de Unity Catalog en Databricks (defecto: workspace).",
+    )
+    parser.add_argument(
+        "--profile",
+        default=None,
+        help="Perfil opcional de Databricks CLI/SDK al usar --databricks.",
     )
     parser.add_argument(
         "--no-browser",
@@ -172,7 +190,18 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    agente = AgenteRetencion.crear_local(ruta_sqlite=args.sqlite)
+    spark = None
+    if args.databricks:
+        print("Conectando en vivo a Databricks Serverless (workspace.gold)...")
+        spark = crear_sesion_databricks(perfil=args.profile)
+
+    agente = AgenteRetencion.crear_local(
+        catalogo=args.catalogo,
+        spark=spark,
+        ruta_sqlite=args.sqlite,
+    )
+    resumen = agente.herramientas.datos.resumen_datos()
+    conteos = resumen["conteos"]
     servidor = crear_servidor_chat(agente, host=args.host, port=args.port)
     url = f"http://{args.host}:{args.port}"
 
@@ -182,7 +211,17 @@ def main() -> None:
     print(f"  URL local   : {url}")
     print(f"  Modelo LLM  : {getattr(agente.cliente_llm, 'modelo', 'desconocido')}")
     print(f"  Fuente Gold : {agente.herramientas.datos.origen_descripcion}")
-    print("  Seguridad   : Solo lectura · Human-in-the-Loop (Ctrl+C para detener)")
+    print(
+        f"  Registros   : {conteos['dim_inmobiliaria']:,} inmobiliarias · "
+        f"{conteos['fact_reclamo']:,} reclamos · "
+        f"{conteos['fact_consulta']:,} consultas"
+    )
+    if not resumen["es_dataset_completo"]:
+        print("  [AVISO] Estás corriendo en modo prueba reducido (15 cuentas) porque no")
+        print("          existe data/gold/gold_local.sqlite. Para usar TODOS los datos")
+        print("          reales de Properati, exportá el snapshot desde Databricks")
+        print("          (notebooks/E5-agentes/01_evaluacion_agente.py) o usá --databricks.")
+    print("  Seguridad   : Solo lectura y acompañamiento (Ctrl+C para detener)")
     print("=" * 72)
 
     if not args.no_browser:

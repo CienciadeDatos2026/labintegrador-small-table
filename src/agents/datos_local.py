@@ -11,6 +11,7 @@ Permite que el Agente Copiloto de Retención y su chatbot web funcionen:
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 import re
 import sqlite3
@@ -50,12 +51,43 @@ def _adaptar_spark_sql_a_sqlite(sql: str, catalogo: str = "workspace") -> str:
         re.IGNORECASE,
     )
     adaptado = patron.sub(r"\1", sql)
-    # Compatibilidad menor entre booleanos Spark SQL y SQLite (1/0)
+    # Compatibilidad menor entre Spark SQL y SQLite
     adaptado = re.sub(r"\bTRUE\b", "1", adaptado, flags=re.IGNORECASE)
     adaptado = re.sub(r"\bFALSE\b", "0", adaptado, flags=re.IGNORECASE)
-    # Spark `ILIKE` -> SQLite `LIKE` (case-insensitive en ASCII)
     adaptado = re.sub(r"\bILIKE\b", "LIKE", adaptado, flags=re.IGNORECASE)
+    adaptado = re.sub(r"\bNVL\s*\(", "IFNULL(", adaptado, flags=re.IGNORECASE)
+    adaptado = re.sub(r"\bAS\s+STRING\b", "AS TEXT", adaptado, flags=re.IGNORECASE)
+    adaptado = re.sub(r"\bAS\s+DOUBLE\b", "AS REAL", adaptado, flags=re.IGNORECASE)
     return adaptado
+
+
+def _crear_indices_sqlite(conn: sqlite3.Connection) -> None:
+    """Crea índices sobre claves foráneas y filtros frecuentes (acelera ~930k filas)."""
+    conn.executescript(
+        """
+        CREATE INDEX IF NOT EXISTS idx_dim_inm_id_actual ON dim_inmobiliaria (id_inmobiliaria, es_actual);
+        CREATE INDEX IF NOT EXISTS idx_dim_inm_plan_actual ON dim_inmobiliaria (plan, es_actual, fecha_baja);
+        CREATE INDEX IF NOT EXISTS idx_dim_fecha_fecha ON dim_fecha (fecha);
+        CREATE INDEX IF NOT EXISTS idx_fact_rec_inm ON fact_reclamo (inmobiliaria_sk, fecha_reclamo_sk);
+        CREATE INDEX IF NOT EXISTS idx_fact_rec_res ON fact_reclamo (fecha_resolucion_sk);
+        CREATE INDEX IF NOT EXISTS idx_fact_rec_cat ON fact_reclamo (categoria_sk);
+        CREATE INDEX IF NOT EXISTS idx_fact_cons_inm ON fact_consulta (inmobiliaria_sk, fecha_consulta_sk);
+        CREATE INDEX IF NOT EXISTS idx_fact_cons_asesor ON fact_consulta (id_asesor, fecha_primera_respuesta_sk);
+        """
+    )
+
+
+def _normalizar_valor_sqlite(valor: Any) -> Any:
+    """Convierte tipos de Spark (Decimal, bool, date/datetime) a tipos nativos de SQLite."""
+    if valor is None:
+        return None
+    if isinstance(valor, bool):
+        return int(valor)
+    if isinstance(valor, Decimal):
+        return float(valor)
+    if hasattr(valor, "isoformat"):
+        return str(valor.isoformat())
+    return valor
 
 
 def _crear_esquema_sqlite(conn: sqlite3.Connection) -> None:
@@ -391,9 +423,22 @@ class ProveedorDatosGold:
                 _crear_esquema_sqlite(self._conn)
                 _poblar_datos_demo_realistas(self._conn)
                 self.modo = "sqlite_local_demo"
-                self.origen_descripcion = "Base Gold SQLite local (esquema Properati + casos reales Q01)"
+                self.origen_descripcion = "Muestra de prueba offline (15 cuentas · sin snapshot real)"
             else:
                 raise FileNotFoundError(f"No se encontró la base local SQLite: {ruta}")
+
+    def resumen_datos(self) -> dict[str, Any]:
+        """Devuelve conteos básicos de las tablas Gold conectadas."""
+        conteos: dict[str, int] = {}
+        for tabla in ("dim_inmobiliaria", "fact_reclamo", "fact_consulta", "corpus_protocolo_retencion"):
+            _, filas = self.ejecutar_sql(f"SELECT COUNT(*) AS n FROM {self.catalogo}.gold.{tabla}")
+            conteos[tabla] = int(filas[0]["n"]) if filas else 0
+        return {
+            "modo": self.modo,
+            "origen": self.origen_descripcion,
+            "es_dataset_completo": self.modo in {"databricks_spark", "sqlite_exportado"},
+            "conteos": conteos,
+        }
 
     def ejecutar_sql(self, sql: str) -> tuple[list[str], list[dict[str, Any]]]:
         """Ejecuta una consulta de solo lectura y devuelve (columnas, filas_dict)."""
@@ -509,14 +554,17 @@ def exportar_gold_a_sqlite(
     spark: Any,
     catalogo: str = "workspace",
     ruta_salida: str | Path | None = None,
+    tamano_lote: int = 10_000,
 ) -> Path:
-    """Exporta un snapshot completo de `<catalogo>.gold.*` a SQLite para uso 100% local."""
+    """Exporta un snapshot completo de `<catalogo>.gold.*` a SQLite indexado para uso local."""
     destino = Path(ruta_salida) if ruta_salida is not None else RUTA_SQLITE_DEFECTO
     destino.parent.mkdir(parents=True, exist_ok=True)
     if destino.exists():
         destino.unlink()
 
     conn = sqlite3.connect(str(destino))
+    conn.execute("PRAGMA journal_mode = MEMORY")
+    conn.execute("PRAGMA synchronous = OFF")
     _crear_esquema_sqlite(conn)
 
     cat = catalogo.strip().strip("`")
@@ -525,18 +573,36 @@ def exportar_gold_a_sqlite(
         cols = list(df.columns)
         placeholders = ", ".join("?" for _ in cols)
         col_list = ", ".join(cols)
-        filas = [
-            tuple(
-                int(v) if isinstance(v, bool) else (str(v) if hasattr(v, "isoformat") else v)
-                for v in (fila[c] for c in cols)
-            )
-            for fila in df.collect()
-        ]
-        if filas:
-            conn.executemany(
-                f"INSERT OR REPLACE INTO {tabla} ({col_list}) VALUES ({placeholders})",
-                filas,
-            )
+        sql_insert = f"INSERT OR REPLACE INTO {tabla} ({col_list}) VALUES ({placeholders})"
+
+        iterador = df.toLocalIterator() if hasattr(df, "toLocalIterator") else df.collect()
+        lote: list[tuple[Any, ...]] = []
+        for fila in iterador:
+            lote.append(tuple(_normalizar_valor_sqlite(fila[c]) for c in cols))
+            if len(lote) >= tamano_lote:
+                conn.executemany(sql_insert, lote)
+                lote.clear()
+        if lote:
+            conn.executemany(sql_insert, lote)
+
+    _crear_indices_sqlite(conn)
     conn.commit()
     conn.close()
     return destino
+
+
+def crear_sesion_databricks(perfil: str | None = None) -> Any:
+    """Crea una sesión Spark Serverless vía `databricks-connect` para consultar Gold en vivo."""
+    try:
+        from databricks.connect import DatabricksSession  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise RuntimeError(
+            "No está instalado `databricks-connect` en este entorno de Python. "
+            "Usá el entorno virtual `.venv` del proyecto o exportá el snapshot real "
+            "a `data/gold/gold_local.sqlite`."
+        ) from exc
+
+    builder = DatabricksSession.builder
+    if perfil:
+        builder = builder.profile(perfil)
+    return builder.serverless(True).getOrCreate()
