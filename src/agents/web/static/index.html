@@ -379,6 +379,12 @@
       opacity: 1;
       box-shadow: 0 0 0 2px var(--lavender);
     }
+    .latency-tag {
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: right;
+    }
 
     /* Typing animation */
     .typing {
@@ -641,7 +647,13 @@
           </div>`
         : '';
 
-      row.innerHTML = `${avatar}<div class="bubble">${content}${choiceHtml}</div>`;
+      let latencyHtml = '';
+      if (role === 'bot' && typeof options.latenciaMs === 'number' && !Number.isNaN(options.latenciaMs)) {
+        const seg = (options.latenciaMs / 1000).toFixed(1).replace('.', ',');
+        latencyHtml = `<div class="latency-tag">⏱ Respondido en ${seg} s</div>`;
+      }
+
+      row.innerHTML = `${avatar}<div class="bubble">${content}${choiceHtml}${latencyHtml}</div>`;
       row.querySelectorAll('.script-copy-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           try {
@@ -751,6 +763,7 @@
         } else {
           addMessage('bot', data.respuesta, {
             ofreceTextoSugerido: Boolean(data.ofrece_texto_sugerido),
+            latenciaMs: typeof data.latencia_total_ms === 'number' ? data.latencia_total_ms : null,
           });
         }
       } catch (err) {

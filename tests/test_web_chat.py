@@ -53,6 +53,7 @@ class TestWebChatLocal(unittest.TestCase):
             self.assertNotIn("Ver traza", html)
             self.assertIn("choice-btn yes", html)
             self.assertIn("No, gracias", html)
+            self.assertIn("Respondido en", html)
 
         with urllib.request.urlopen(f"{base}/static/mascota.jpg") as r:
             self.assertEqual(r.status, 200)
