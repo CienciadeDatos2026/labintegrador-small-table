@@ -350,7 +350,7 @@ class CajaHerramientasRetencion:
             "agenda": agenda,
             "nota_metodologica": (
                 "Priorización determinista sobre reclamos abiertos y últimos 90 días combinando "
-                "Gold (E1), actividad/recencia (E2) y reglas textuales de reclamos (E3). "
+                "datos de cuenta, actividad reciente y señales textuales de los reclamos. "
                 "Representa señal de riesgo para revisión humana, no causalidad ni certeza de baja."
             ),
         }
@@ -633,10 +633,10 @@ class CajaHerramientasRetencion:
                 "name": "generar_agenda_priorizada",
                 "description": (
                     "Genera la agenda priorizada de inmobiliarias activas con reclamos combinando "
-                    "datos Gold (E1), actividad/recencia (E2) y señales textuales NLP (E3). Por defecto "
-                    "devuelve hasta 10 cuentas (capacidad diaria de un ejecutivo), pero si el usuario "
-                    "pide ver TODAS las inmobiliarias con reclamos o más de 10, pasá `mostrar_todas=true` "
-                    "o un `limite` mayor."
+                    "datos de la cuenta, actividad reciente y señales de riesgo detectadas en los textos "
+                    "de reclamos. Por defecto devuelve hasta 10 cuentas (capacidad diaria de un ejecutivo), "
+                    "pero si el usuario pide ver TODAS las inmobiliarias con reclamos o más de 10, pasá "
+                    "`mostrar_todas=true` o un `limite` mayor."
                 ),
                 "parameters": {
                     "type": "OBJECT",
@@ -663,9 +663,9 @@ class CajaHerramientasRetencion:
             {
                 "name": "obtener_ficha_inmobiliaria",
                 "description": (
-                    "Obtiene la ficha determinista completa de una inmobiliaria específica desde Gold: "
+                    "Obtiene la ficha determinista completa de una inmobiliaria específica: "
                     "plan, tarifa mensual ARS, provincia, antigüedad, estado, resumen de reclamos y "
-                    "consultas, alertas NLP de E3 y texto de sus últimos reclamos. Usala SIEMPRE para "
+                    "consultas, alertas detectadas en sus mensajes y texto de sus últimos reclamos. Usala SIEMPRE para "
                     "preparar una llamada o investigar una cuenta puntual."
                 ),
                 "parameters": {

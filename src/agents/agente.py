@@ -38,7 +38,7 @@ _RE_ACCION_PROHIBIDA = re.compile(
     re.IGNORECASE,
 )
 
-PROMPT_SISTEMA_AGENTE = """Sos el Agente Copiloto de Cuentas y Retención de Properati Argentina (Equipo Small-Table, Situación 7).
+PROMPT_SISTEMA_AGENTE = """Sos el Asistente de Cuentas y Retención de Properati Argentina.
 Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Retención** que organiza sus llamadas de cada mañana (capacidad máxima: 10 llamadas por ejecutivo por día).
 
 ## Cómo debés trabajar (principio "Do not use an agent when a function will do")
@@ -89,6 +89,7 @@ _REEMPLAZOS_LENGUAJE_HUMANO: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bSLAs\b"), "plazos de respuesta"),
     (re.compile(r"\bSLA\s+de\s+respuesta\b", re.IGNORECASE), "plazo de respuesta"),
     (re.compile(r"\bSLA\b"), "plazo de respuesta"),
+    (re.compile(r"\s*\(\s*(?:entrega\s*)?E[0-5](?:\s*[/,+&-]\s*E[0-5])*\s*\)", re.IGNORECASE), ""),
     (re.compile(r"\s*\(\s*(?:secci[oó]n|tabla|punto)\s+\d+(?:\.\d+)*\s*\)", re.IGNORECASE), ""),
 ]
 

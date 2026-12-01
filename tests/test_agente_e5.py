@@ -156,9 +156,9 @@ class TestAgenteRetencion(unittest.TestCase):
                 RespuestaConHerramientas(
                     texto=(
                         "Para Juárez & Medina (INM-104) por su aviso duplicado (RC-105032), "
-                        "recordale el SLA de respuesta de 24hs. ¿Querés que revise `consultar_protocolo_retencion` "
-                        "o analice con `consultar_datos_gold_sql` según `proto_v2_04_matriz_beneficios` (sección 3.2) "
-                        "y Nota de Crédito (sección 3.4)?"
+                        "según Señales de Alerta (E3) y Actividad Reciente (E2), recordale el SLA de respuesta de 24hs. "
+                        "¿Querés que revise `consultar_protocolo_retencion` o analice con `consultar_datos_gold_sql` "
+                        "según `proto_v2_04_matriz_beneficios` (sección 3.2) y Nota de Crédito (sección 3.4)?"
                     ),
                     llamadas=[],
                     modelo="stub",
@@ -171,6 +171,8 @@ class TestAgenteRetencion(unittest.TestCase):
 
         self.assertNotIn("INM-104", res.respuesta)
         self.assertNotIn("RC-105032", res.respuesta)
+        self.assertNotIn("(E3)", res.respuesta)
+        self.assertNotIn("(E2)", res.respuesta)
         self.assertNotIn("SLA", res.respuesta)
         self.assertIn("plazo de respuesta", res.respuesta)
         self.assertIn("Juárez & Medina", res.respuesta)
