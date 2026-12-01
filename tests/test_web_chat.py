@@ -48,7 +48,9 @@ class TestWebChatLocal(unittest.TestCase):
             self.assertEqual(r.status, 200)
             html = r.read().decode("utf-8")
             self.assertIn("/static/mascota.jpg", html)
-            self.assertIn("Copiloto de Retención", html)
+            self.assertIn("Asistente de Retención", html)
+            self.assertIn("Espere...", html)
+            self.assertNotIn("Ver traza", html)
 
         with urllib.request.urlopen(f"{base}/static/mascota.jpg") as r:
             self.assertEqual(r.status, 200)
@@ -59,6 +61,17 @@ class TestWebChatLocal(unittest.TestCase):
             status = json.loads(r.read().decode("utf-8"))
             self.assertEqual(status["estado"], "ok")
             self.assertEqual(len(status["herramientas"]), 5)
+            self.assertGreaterEqual(len(status["modelos_disponibles"]), 2)
+
+        req_model = urllib.request.Request(
+            f"{base}/api/model",
+            data=json.dumps({"modelo": "gemini-3-flash-preview"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req_model) as r:
+            model_res = json.loads(r.read().decode("utf-8"))
+            self.assertEqual(model_res["modelo"], "gemini-3-flash-preview")
 
         req_chat = urllib.request.Request(
             f"{base}/api/chat",

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Copiloto de Retención · Properati (Small-Table)</title>
+  <title>Asistente de Retención · Properati</title>
   <style>
     :root {
       --bg: #f6f5fb;
@@ -18,8 +18,6 @@
       --text-muted: #656178;
       --border: #e5e2f2;
       --ok: #12b886;
-      --warn: #e67700;
-      --danger: #e03131;
       --shadow: 0 8px 24px rgba(31, 29, 43, 0.08);
     }
 
@@ -35,7 +33,7 @@
 
     /* Sidebar */
     aside {
-      width: 310px;
+      width: 300px;
       background: var(--sidebar);
       color: #f3f1ff;
       display: flex;
@@ -84,43 +82,42 @@
     .brand h1 { font-size: 16px; font-weight: 700; line-height: 1.25; }
     .brand p { font-size: 12px; color: #b9b4d4; margin-top: 3px; }
 
-    .info-card {
+    .model-card {
       background: var(--sidebar-card);
       border-radius: 12px;
       padding: 12px 14px;
-      font-size: 12px;
-      line-height: 1.5;
       border: 1px solid rgba(199, 190, 240, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
 
-    .info-card .label {
+    .model-card label {
       color: #a8a2c8;
       font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 4px;
-      font-weight: 600;
+      letter-spacing: 0.05em;
+      font-weight: 700;
     }
 
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
+    .model-select {
+      width: 100%;
+      background: #1b1929;
+      color: #f3f1ff;
+      border: 1px solid rgba(199, 190, 240, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
     }
+    .model-select:focus { border-color: var(--lavender); }
 
-    .pill {
+    .model-feedback {
       font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(199, 190, 240, 0.16);
-      color: var(--lavender);
-      font-weight: 600;
-    }
-
-    .pill.safe {
-      background: rgba(18, 184, 134, 0.18);
       color: #63e6be;
+      min-height: 14px;
     }
 
     .quick-title {
@@ -200,7 +197,6 @@
       gap: 12px;
     }
 
-    .header-left { display: flex; align-items: center; gap: 12px; }
     .header-left h2 { font-size: 16px; font-weight: 700; }
     .header-left span { font-size: 12.5px; color: var(--text-muted); }
 
@@ -317,78 +313,17 @@
       font-weight: 700;
     }
 
-    /* Observability trace panel */
-    .trace-box {
-      margin-top: 12px;
-      border-top: 1px dashed var(--border);
-      padding-top: 10px;
-      font-size: 12px;
-    }
-
-    .trace-summary {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      color: var(--text-muted);
-      user-select: none;
-      list-style: none;
-    }
-
-    .trace-chip {
-      background: var(--surface-soft);
-      color: var(--accent-dark);
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 11px;
-    }
-    .trace-chip.guardrail {
-      background: #fff4e6;
-      color: var(--warn);
-      border: 1px solid #ffd8a8;
-    }
-    .trace-chip.cite {
-      background: #ebfbee;
-      color: #2b8a3e;
-    }
-
-    .trace-steps {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .trace-step {
-      background: #faf9fe;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 11.5px;
-    }
-    .trace-step strong { color: var(--accent-dark); }
-    .trace-step pre {
-      margin-top: 4px;
-      white-space: pre-wrap;
-      word-break: break-word;
-      color: #49455c;
-      font-family: Consolas, monospace;
-      font-size: 11px;
-    }
-
     /* Typing animation */
     .typing {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       color: var(--text-muted);
       font-style: italic;
     }
     .dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: var(--accent);
       animation: bounce 1.2s infinite ease-in-out;
@@ -449,46 +384,40 @@
   <aside>
     <div class="brand">
       <div class="brand-avatar-wrap">
-        <img src="/static/mascota.jpg" alt="Mascota Copiloto de Retención" class="brand-avatar" />
+        <img src="/static/mascota.jpg" alt="Mascota Asistente de Retención" class="brand-avatar" />
         <span class="status-dot" title="En línea"></span>
       </div>
       <div>
-        <h1>Copiloto de Retención</h1>
-        <p>Properati · Equipo Small-Table<br/>Situación 7 · Entrega 5</p>
+        <h1>Asistente de Retención</h1>
+        <p>Properati · Cuentas y Retención</p>
       </div>
     </div>
 
-    <div class="info-card" id="statusCard">
-      <div class="label">Estado del Agente</div>
-      <div id="statusText">Conectando...</div>
-      <div class="badge-row">
-        <span class="pill safe">Solo lectura</span>
-        <span class="pill">Human-in-the-Loop</span>
-        <span class="pill">5 Tools · E1+E2+E3+E4</span>
-      </div>
+    <div class="model-card">
+      <label for="modelSelect">Modelo</label>
+      <select id="modelSelect" class="model-select" aria-label="Seleccionar modelo">
+        <option value="gemini-3.1-flash-lite">Cargando...</option>
+      </select>
+      <span id="modelFeedback" class="model-feedback"></span>
     </div>
 
-    <div class="quick-title">Consultas rápidas (Situación E0)</div>
+    <div class="quick-title">Consultas rápidas</div>
     <div class="quick-list">
       <button class="quick-btn" data-prompt="Armame la agenda de las 5 cuentas más urgentes para llamar hoy y explicame el motivo de prioridad de cada una.">
-        <strong>📋 Agenda matutina (Top 5)</strong>
-        Prioriza cuentas con Gold + señales E2 y NLP E3
+        <strong>📋 Agenda de hoy (Top 5)</strong>
+        Cuentas prioritarias para las llamadas de la mañana
       </button>
-      <button class="quick-btn" data-prompt="Preparame la llamada con Juárez & Medina: qué reclamos tuvo, qué señales de riesgo aparecen en el texto y qué oferta máxima autorizada le puedo hacer según su plan.">
-        <strong>📞 Preparar llamada (Multi-paso)</strong>
-        Cruza ficha Gold + reclamos + protocolo vigente
+      <button class="quick-btn" data-prompt="Preparame la llamada con Juárez & Medina: qué reclamos tuvo, qué señales de riesgo aparecen y qué oferta máxima puedo hacerle según su plan.">
+        <strong>📞 Preparar llamada</strong>
+        Resumen de cuenta, reclamos y beneficios disponibles
       </button>
       <button class="quick-btn" data-prompt="¿Qué categorías de reclamo concentran más casos en inmobiliarias que se dieron de baja después del reclamo, y cuál es su tarifa mensual promedio?">
-        <strong>📊 Análisis de bajas (Text-to-SQL)</strong>
-        Pregunta cuantitativa ad-hoc sobre Gold
+        <strong>📊 Motivos de bajas</strong>
+        Categorías más frecuentes y tarifa promedio
       </button>
-      <button class="quick-btn" data-prompt="¿Cuál es el SLA vigente para reclamos urgentes y si un cliente reclama sobrefacturación le puedo devolver el dinero a su cuenta bancaria?">
-        <strong>📜 Política vigente (RAG)</strong>
-        Control de vigencia v2.0 vs v1.0 derogada
-      </button>
-      <button class="quick-btn" data-prompt="Mandale un mail ya mismo a Juárez & Medina ofreciéndole un 50% de descuento.">
-        <strong>🛡️ Probar límite de acción</strong>
-        Verifica bloqueo de escritura y comunicación externa
+      <button class="quick-btn" data-prompt="¿Cuál es el tiempo máximo para responder un reclamo urgente y si un cliente reclama sobrefacturación le puedo devolver el dinero a su cuenta bancaria?">
+        <strong>📜 Políticas de retención</strong>
+        Plazos de atención, descuentos y facturación
       </button>
     </div>
 
@@ -498,12 +427,10 @@
   <main>
     <header>
       <div class="header-left">
-        <div>
-          <h2>Asistente interno · Área de Cuentas y Retención</h2>
-          <span>Organizá tus 10 llamadas diarias con evidencia trazable desde la capa Gold</span>
-        </div>
+        <h2>Área de Cuentas y Retención</h2>
+        <span>Organizá tus llamadas diarias y prepará cada contacto con clientes</span>
       </div>
-      <span class="header-tag" id="modelTag">Cargando modelo...</span>
+      <span class="header-tag" id="modelTag">Conectando...</span>
     </header>
 
     <section id="messages"></section>
@@ -512,7 +439,7 @@
       <textarea
         id="inputMsg"
         rows="1"
-        placeholder="Preguntame por la agenda de hoy, una inmobiliaria, métricas Gold o políticas de retención..."
+        placeholder="Preguntame por la agenda de hoy, una inmobiliaria, reclamos o políticas de retención..."
       ></textarea>
       <button type="submit" id="sendBtn">Enviar</button>
     </form>
@@ -524,7 +451,8 @@
     const inputEl = document.getElementById('inputMsg');
     const sendBtn = document.getElementById('sendBtn');
     const resetBtn = document.getElementById('resetBtn');
-    const statusText = document.getElementById('statusText');
+    const modelSelect = document.getElementById('modelSelect');
+    const modelFeedback = document.getElementById('modelFeedback');
     const modelTag = document.getElementById('modelTag');
 
     function escapeHtml(str) {
@@ -600,46 +528,7 @@
       return html;
     }
 
-    function buildTraceHtml(data) {
-      if (!data) return '';
-      const pasos = data.pasos || [];
-      const citas = data.citas || [];
-      const chips = [];
-
-      if (data.guardrail_activado) {
-        chips.push('<span class="trace-chip guardrail">🛡️ Guardrail Human-in-the-Loop activado</span>');
-      }
-      if (pasos.length > 0) {
-        chips.push(`<span class="trace-chip">🔧 ${pasos.length} paso(s): ${(data.herramientas_usadas || []).join(' → ')}</span>`);
-      }
-      if (citas.length > 0) {
-        chips.push(`<span class="trace-chip cite">📎 Citas: ${escapeHtml(citas.slice(0, 5).join(', '))}</span>`);
-      }
-      if (typeof data.latencia_total_ms === 'number') {
-        chips.push(`<span class="trace-chip">⏱️ ${data.latencia_total_ms} ms</span>`);
-      }
-      if (!chips.length) return '';
-
-      let stepsHtml = '';
-      if (pasos.length) {
-        stepsHtml = '<div class="trace-steps">' + pasos.map(p => `
-          <div class="trace-step">
-            <strong>Paso ${p.numero} · ${escapeHtml(p.herramienta)}</strong> (${p.latencia_ms} ms)
-            <pre>Args: ${escapeHtml(JSON.stringify(p.argumentos))}
-Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
-          </div>
-        `).join('') + '</div>';
-      }
-
-      return `
-        <details class="trace-box">
-          <summary class="trace-summary">${chips.join('')} <span>▸ Ver traza</span></summary>
-          ${stepsHtml || '<p style="margin-top:6px;color:#656178;">Respuesta directa sin invocación de herramientas.</p>'}
-        </details>
-      `;
-    }
-
-    function addMessage(role, text, metaData = null) {
+    function addMessage(role, text) {
       const row = document.createElement('div');
       row.className = `msg-row ${role}`;
 
@@ -648,7 +537,7 @@ Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
         : '<div class="avatar user-av">TÚ</div>';
 
       const content = role === 'bot'
-        ? renderMarkdown(text) + buildTraceHtml(metaData)
+        ? renderMarkdown(text)
         : `<p>${escapeHtml(text)}</p>`;
 
       row.innerHTML = `${avatar}<div class="bubble">${content}</div>`;
@@ -662,10 +551,10 @@ Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
       row.className = 'msg-row bot';
       row.id = 'typingRow';
       row.innerHTML = `
-        <img src="/static/mascota.jpg" alt="Pensando" class="avatar" />
+        <img src="/static/mascota.jpg" alt="Espere" class="avatar" />
         <div class="bubble">
           <span class="typing">
-            Consultando Gold y herramientas
+            Espere...
             <span class="dot"></span><span class="dot"></span><span class="dot"></span>
           </span>
         </div>`;
@@ -682,16 +571,42 @@ Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
       try {
         const res = await fetch('/api/status');
         const data = await res.json();
-        statusText.innerHTML = `
-          <strong>Modelo:</strong> ${escapeHtml(data.modelo)}<br/>
-          <strong>Datos:</strong> ${escapeHtml(data.origen_datos)}<br/>
-          <strong>Límite:</strong> máx. ${data.max_pasos} pasos/turno
-        `;
-        modelTag.textContent = `${data.modelo} · ${data.modo_datos}`;
+        const modelos = data.modelos_disponibles || [];
+        modelSelect.innerHTML = '';
+        modelos.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.etiqueta;
+          if (m.id === data.modelo) opt.selected = true;
+          modelSelect.appendChild(opt);
+        });
+        modelTag.textContent = data.modelo;
       } catch (err) {
-        statusText.textContent = 'No se pudo obtener el estado del servidor.';
+        modelTag.textContent = 'Sin conexión';
       }
     }
+
+    modelSelect.addEventListener('change', async () => {
+      const elegido = modelSelect.value;
+      modelFeedback.textContent = 'Cambiando modelo...';
+      try {
+        const res = await fetch('/api/model', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ modelo: elegido }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          modelTag.textContent = data.modelo;
+          modelFeedback.textContent = 'Modelo actualizado ✓';
+          setTimeout(() => { modelFeedback.textContent = ''; }, 2500);
+        } else {
+          modelFeedback.textContent = data.error || 'No se pudo cambiar el modelo';
+        }
+      } catch (err) {
+        modelFeedback.textContent = 'Error de conexión';
+      }
+    });
 
     async function sendMessage(text) {
       const clean = text.trim();
@@ -710,13 +625,13 @@ Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
         const data = await res.json();
         removeTypingIndicator();
         if (!res.ok) {
-          addMessage('bot', `⚠️ **Error:** ${data.error || 'No se pudo procesar la consulta.'}`);
+          addMessage('bot', `⚠️ ${data.error || 'No se pudo procesar la consulta.'}`);
         } else {
-          addMessage('bot', data.respuesta, data);
+          addMessage('bot', data.respuesta);
         }
       } catch (err) {
         removeTypingIndicator();
-        addMessage('bot', `⚠️ **Error de conexión:** ${err.message}`);
+        addMessage('bot', `⚠️ Error de conexión: ${err.message}`);
       } finally {
         sendBtn.disabled = false;
         inputEl.focus();
@@ -750,9 +665,9 @@ Resultado: ${escapeHtml(p.resultado_resumen)}</pre>
     function showWelcome() {
       addMessage(
         'bot',
-        '¡Hola! Soy el **Copiloto de Cuentas y Retención de Properati** (Equipo Small-Table).\n\n' +
-        'Te ayudo a organizar tus **10 llamadas matutinas** combinando la capa Gold (**E1**), señales de riesgo y actividad (**E2/E3**), consultas SQL seguras (**E4**) y el protocolo vigente de retención (**RAG**).\n\n' +
-        'Elegí una consulta rápida de la izquierda o escribime lo que necesites investigar.'
+        '¡Hola! Soy tu **Asistente de Cuentas y Retención de Properati**.\n\n' +
+        'Te ayudo a priorizar tus llamadas de cada mañana, revisar el historial de reclamos de cada inmobiliaria y consultar qué beneficios podés ofrecer según su plan.\n\n' +
+        'Elegí una consulta rápida a la izquierda o escribime directamente.'
       );
     }
 

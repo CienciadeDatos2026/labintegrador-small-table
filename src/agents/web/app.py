@@ -28,6 +28,13 @@ from src.text_to_sql.cliente_llm import ErrorClienteLLM
 
 DIR_STATIC = Path(__file__).resolve().parent / "static"
 
+MODELOS_DISPONIBLES = [
+    {"id": "gemini-3.1-flash-lite", "etiqueta": "Gemini 3.1 Flash Lite (Rápido)"},
+    {"id": "gemini-3-flash-preview", "etiqueta": "Gemini 3 Flash (Equilibrado)"},
+    {"id": "gemini-3.1-pro-preview", "etiqueta": "Gemini 3.1 Pro (Máxima precisión)"},
+    {"id": "gemini-flash-latest", "etiqueta": "Gemini Flash Latest"},
+]
+
 
 def crear_servidor_chat(
     agente: AgenteRetencion,
@@ -78,18 +85,14 @@ def crear_servidor_chat(
                 return
 
             if ruta == "/api/status":
-                datos = agente.herramientas.datos
+                modelo_actual = getattr(agente.cliente_llm, "modelo", "desconocido")
                 self._enviar_json(
                     {
                         "estado": "ok",
-                        "modelo": getattr(agente.cliente_llm, "modelo", "desconocido"),
-                        "modo_datos": datos.modo,
-                        "origen_datos": datos.origen_descripcion,
-                        "catalogo": datos.catalogo,
+                        "modelo": modelo_actual,
+                        "modelos_disponibles": MODELOS_DISPONIBLES,
                         "herramientas": [h["name"] for h in agente.herramientas.especificaciones_gemini()],
                         "turnos_en_memoria": len(agente.historial) // 2,
-                        "max_pasos": agente.max_pasos,
-                        "modo_seguridad": "Solo lectura · Human-in-the-Loop",
                     }
                 )
                 return
@@ -102,6 +105,27 @@ def crear_servidor_chat(
                 with lock:
                     agente.reiniciar_conversacion()
                 self._enviar_json({"estado": "ok", "mensaje": "Conversación reiniciada."})
+                return
+
+            if ruta == "/api/model":
+                try:
+                    cuerpo = self._leer_json()
+                except json.JSONDecodeError:
+                    self._enviar_json({"error": "JSON inválido en la solicitud."}, HTTPStatus.BAD_REQUEST)
+                    return
+
+                nuevo_modelo = str(cuerpo.get("modelo") or "").strip()
+                ids_validos = {m["id"] for m in MODELOS_DISPONIBLES}
+                if nuevo_modelo not in ids_validos:
+                    self._enviar_json(
+                        {"error": f"Modelo no disponible: '{nuevo_modelo}'."},
+                        HTTPStatus.BAD_REQUEST,
+                    )
+                    return
+
+                with lock:
+                    agente.cliente_llm.modelo = nuevo_modelo
+                self._enviar_json({"estado": "ok", "modelo": nuevo_modelo})
                 return
 
             if ruta == "/api/chat":
