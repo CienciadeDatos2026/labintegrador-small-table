@@ -60,6 +60,7 @@ La fuente es el **paquete de datos de Properati** provisto para el Laboratorio I
 │   ├── e4/                                  # Benchmarks SQL y RAG (Entrega 4)
 │   ├── e5/                                  # Benchmark de 10 casos del agente (Entrega 5)
 │   └── arquitectura_medallion.md            # Flujo, decisiones y escalabilidad/costos
+├── exportar_gold_local.py                  # Descarga workspace.gold desde Databricks a SQLite local
 ├── iniciar_chatbot.py                      # Script de inicio rápido del chatbot web local
 ├── asistente.md                            # Informe de Entrega 4 (Text-to-SQL + RAG)
 ├── agente.md                               # Informe de Entrega 5 (Agente Copiloto)
@@ -98,14 +99,28 @@ El Agente Copiloto de Retención (Entrega 5) puede correrse en tu computadora co
 
 ### 2. Conectar todos los datos reales de Gold
 
-Como `data/` está excluido de Git (los datos de Properati no se suben al repositorio), elegí una de estas dos formas para usar **la base completa de Gold**:
+Como `data/` está excluido de Git (los datos de Properati no se suben al repositorio), elegí una de estas tres formas para usar **la base completa de Gold** (`2.508` inmobiliarias, `5.285` reclamos y `929.429` consultas reales):
 
-- **Opción 1 — Snapshot real completo en local (recomendado para la demo, respuesta en milisegundos):**
-  1. En Databricks, abrí `notebooks/E5-agentes/01_evaluacion_agente.py`, cambiá el widget **`Exportar snapshot SQLite`** a **`si`** y ejecutá la última celda.
-  2. Descargá el archivo generado `data/gold/gold_local.sqlite` y ubicalo en la carpeta local `data/gold/gold_local.sqlite` (ignorado por Git).
-  3. Corré `python iniciar_chatbot.py`: el agente lo detecta automáticamente y carga las **2.508 inmobiliarias, 5.285 reclamos y 929.429 consultas reales**.
-- **Opción 2 — Conexión en vivo a Databricks Serverless:**
-  Con tu sesión de Databricks autenticada y el entorno `.venv` (`databricks-connect`), ejecutá:
+- **Opción 1 — Descarga directa desde Google Drive (la más rápida, sin instalar paquetes ni usar Databricks):**
+  1. Entrá a la **[carpeta de Drive del equipo](https://drive.google.com/drive/folders/1SbkBs0vCxuXbNzebdM6yYrvysPQT-Na0?usp=sharing)** y descargá el archivo `gold_local.sqlite`.
+  2. Ubicalo en la carpeta local `data/gold/gold_local.sqlite` (ignorado por Git).
+  3. Corré `python iniciar_chatbot.py`: el agente lo detecta automáticamente y responde en milisegundos con toda la base real.
+- **Opción 2 — Exportar tu propio snapshot local desde Databricks (1 comando):**
+  Si tenés acceso al workspace de Databricks y querés regenerar `data/gold/gold_local.sqlite` desde tu computadora:
+  1. Agregá `DATABRICKS_HOST` y `DATABRICKS_TOKEN` a tu archivo `.env` (ver `.env.example`).
+  2. Creá el entorno virtual `.venv` con `databricks-connect` (una sola vez):
+     ```bash
+     python -m pip install --user uv
+     python -m uv sync --frozen
+     ```
+  3. Ejecutá el exportador local (podés agregar `--iniciar` para abrir el chatbot automáticamente al terminar):
+     ```bash
+     python exportar_gold_local.py
+     python exportar_gold_local.py --iniciar
+     ```
+  *(También podés exportarlo directamente desde el notebook `notebooks/E5-agentes/01_evaluacion_agente.py` cambiando el widget **`Exportar snapshot SQLite`** a **`si`**).*
+- **Opción 3 — Conexión en vivo a Databricks Serverless:**
+  Con `.env` (o perfil CLI de Databricks) y `.venv` configurados, ejecutá:
   ```bash
   python iniciar_chatbot.py --databricks
   ```
@@ -118,6 +133,9 @@ Como `data/` está excluido de Git (los datos de Properati no se suben al reposi
 python iniciar_chatbot.py                  # Levanta http://127.0.0.1:8000 y abre el navegador
 python iniciar_chatbot.py --port 8080      # Cambiar de puerto
 python iniciar_chatbot.py --no-browser     # Iniciar sin abrir el navegador automáticamente
+python exportar_gold_local.py              # Descargar snapshot real Gold desde Databricks a local
+python exportar_gold_local.py --iniciar    # Descargar snapshot Gold y levantar el chatbot al terminar
+python iniciar_chatbot.py --databricks     # Conectar en vivo a Databricks Serverless (workspace.gold)
 python -m unittest discover -s tests       # Correr las pruebas automatizadas
 ```
 
