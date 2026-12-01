@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111a2b">
+<title>Small-Table · Reclamos urgentes de inmobiliarias</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111a2b;
+  --panel: #1b273b;
+  --ink: #f8f3e8;
+  --muted: #bbc7d9;
+  --line: #3f5069;
+  --teal: #62dfca;
+  --lime: #bce57e;
+  --violet: #d2b0ff;
+  --orange: #ffc17c;
+  --pink: #ffa6bd;
+  --track: #202d44;
+  --rail: #68809f;
+  --vw: 1vw;
+  --vh: 1vh;
+  --gutter: clamp(1.25rem, calc(5.4 * var(--vw)), 6rem);
+  --mono: "Source Code Pro", ui-monospace, monospace;
+  --body: "Open Sans", system-ui, sans-serif;
+  --display: "Montserrat", "Open Sans", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: clamp(1rem, calc(1.36 * var(--vw)), 1.32rem)/1.48 var(--body);
+}
+h1, h2, h3, p, figure, blockquote { margin: 0; }
+h1, h2 { font-family: var(--display); line-height: 1.02; letter-spacing: -.047em; }
+h1 { font-size: clamp(2.65rem, calc(5.1 * var(--vw)), 5.8rem); }
+h2 { font-size: clamp(2.05rem, calc(4.15 * var(--vw)), 4.5rem); text-wrap: balance; }
+h3 { font-size: 1.08em; line-height: 1.22; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+[tabindex="-1"]:focus { outline: none; }
+
+.frame { width: min(100%, 104rem); margin-inline: auto; }
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: .95rem var(--gutter);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  font-size: .8rem;
+}
+.brand { display: inline-flex; gap: .65rem; align-items: center; color: var(--ink); text-decoration: none; font-weight: 700; }
+.brand::before { content: ""; width: .55rem; height: .55rem; background: var(--teal); transform: rotate(45deg); }
+.slide {
+  --accent: var(--teal);
+  display: grid;
+  align-content: center;
+  gap: clamp(1.1rem, calc(2.4 * var(--vh)), 2rem);
+  min-height: calc(100svh - 8rem);
+  padding: clamp(1.8rem, calc(5 * var(--vh)), 4.5rem) var(--gutter);
+}
+.slide + .slide { border-top: 1px solid var(--line); }
+.js .slide[hidden] { display: none; }
+.ml { --accent: var(--lime); }
+.nlp { --accent: var(--violet); }
+.tools { --accent: var(--orange); }
+.close { --accent: var(--pink); }
+.label {
+  color: var(--accent);
+  font: 700 clamp(.72rem, calc(1.05 * var(--vw)), .94rem)/1.35 var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.slide-head { display: grid; gap: .75rem; }
+.lead { max-width: 70ch; color: var(--muted); }
+.small { color: var(--muted); font-size: .86em; }
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35em 1.2em;
+  color: var(--muted);
+  font-size: .74em;
+}
+.refs a:hover, .map a:hover { color: var(--accent); }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.2rem, calc(3 * var(--vw)), 3rem); }
+.stack > * + * { margin-top: .75rem; }
+
+.cover {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(2rem, calc(5 * var(--vw)), 5rem);
+  align-items: center;
+  background: radial-gradient(ellipse at 85% 45%, #1b2d48 0, transparent 64%);
+}
+.cover h1 span { display: block; color: var(--teal); }
+.cover .label { margin-bottom: 1rem; }
+.cover .lead { max-width: 36ch; margin-top: 1.4rem; }
+.cover-meta { margin-top: 1.2rem; color: var(--muted); font-size: .78em; }
+.map {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "problem problem" "data data" "predict ask" "nlp rag" "pending pending";
+  gap: .8rem 1rem;
+}
+.map a {
+  --route: var(--teal);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .18em;
+  min-width: 0;
+  padding: .65rem .75rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--route);
+  text-decoration: none;
+  line-height: 1.23;
+  position: relative;
+}
+.map a::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: .85rem;
+  background: var(--route);
+}
+.map a:hover { border-color: var(--route); color: var(--ink); }
+.map small { color: var(--route); font: 700 .67em var(--mono); }
+.map .from { grid-area: problem; --route: var(--muted); }
+.map .layers { grid-area: data; }
+.map .predict { grid-area: predict; --route: var(--lime); }
+.map .ask { grid-area: ask; --route: var(--orange); }
+.map .enrich { grid-area: nlp; --route: var(--violet); }
+.map .search { grid-area: rag; --route: var(--orange); }
+.map .enrich::after, .map .search::after {
+  background: repeating-linear-gradient(to bottom, var(--pink) 0 3px, transparent 3px 6px);
+}
+.map .pending { grid-area: pending; --route: var(--pink); border: 1px dashed var(--route); background: transparent; }
+.map .pending::after { display: none; }
+.map .layers::after { height: .4rem; }
+.map .predict::before, .map .ask::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: calc(50% + .55rem);
+  height: .45rem;
+  border-top: 2px solid var(--teal);
+}
+.map .predict::before { left: calc(50% - 1px); border-left: 2px solid var(--teal); }
+.map .ask::before { right: calc(50% - 1px); border-right: 2px solid var(--teal); }
+
+.rule { padding-top: .85rem; border-top: 2px solid var(--line); }
+.accent { color: var(--accent); }
+.callout {
+  padding: .85rem 1.05rem;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+}
+.cutoff {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1.35fr;
+  gap: .65rem;
+  align-items: center;
+  padding: .65rem .85rem;
+  background: var(--panel);
+  font-size: .82em;
+}
+.cutoff strong { color: var(--accent); }
+.cutoff span[aria-hidden] { color: var(--muted); }
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  border-block: 1px solid var(--line);
+  padding-block: .85rem;
+}
+.number { display: block; color: var(--accent); font: 700 clamp(1.8rem, calc(4 * var(--vw)), 4rem)/1.1 var(--display); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.9rem, calc(2.35 * var(--vw)), 2rem);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.pipeline li { border-top: 4px solid var(--stage); padding-top: .7rem; }
+.pipeline h3 { color: var(--stage); margin-bottom: .35rem; }
+.pipeline li:nth-child(1) { --stage: #f0a57b; }
+.pipeline li:nth-child(2) { --stage: #c1d5ec; }
+.pipeline li:nth-child(3) { --stage: #f5d26a; }
+
+.chart {
+  display: grid;
+  gap: .5rem;
+  font-size: .94em;
+  font-variant-numeric: tabular-nums;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr) minmax(4.9rem, .5fr);
+  align-items: center;
+  gap: .8rem;
+}
+.chart-head { color: var(--muted); padding-bottom: .3rem; font-size: .8em; }
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .55em;
+}
+.bar::before {
+  --fill: var(--rail);
+  --width: calc(var(--value) * 1%);
+  content: "";
+  height: 1.6rem;
+  background:
+    linear-gradient(to right, var(--fill) var(--width), transparent var(--width)),
+    linear-gradient(to right, var(--rail) 1px, transparent 1px) 0 0 / 25% 100%,
+    var(--track);
+}
+.bar span { font-weight: 700; white-space: nowrap; }
+.highlight .bar::before { --fill: var(--accent); }
+.recall { text-align: right; white-space: nowrap; }
+.highlight .recall, .highlight .method { color: var(--accent); font-weight: 700; }
+.chart-legend { margin-top: .65rem; color: var(--muted); font-size: .8em; }
+.case { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem; }
+.case .number { white-space: nowrap; font-size: clamp(1.75rem, calc(3.8 * var(--vw)), 3.5rem); }
+
+.question {
+  padding: .85rem 1rem;
+  border-block: 1px solid var(--line);
+  font-size: 1.1em;
+  font-weight: 650;
+}
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.85rem, calc(2 * var(--vw)), 1.75rem);
+}
+.scoreboard > div { border-top: 3px solid var(--line); padding-top: .65rem; }
+.scoreboard > div:last-child { border-top-color: var(--accent); }
+.scoreboard .number { margin-bottom: .2em; }
+
+.rag-example { padding: 1rem 1.25rem; border: 1px solid var(--line); background: var(--panel); }
+.rag-example cite { display: block; color: var(--muted); font: .76em var(--mono); margin-top: .6rem; }
+.takeaways { display: grid; gap: .85rem; }
+.takeaways div { display: grid; grid-template-columns: minmax(8rem, 1fr) 3fr; gap: 1rem; border-top: 1px solid var(--line); padding-top: .85rem; }
+.takeaways h3 { color: var(--item); }
+.status { padding: .8rem 1rem; border: 1px dashed var(--pink); color: var(--pink); font-weight: 700; }
+
+@media screen {
+  html.js {
+    font-size: min(1.25vw, calc(100dvh / 45));
+    --vw: .8rem;
+    --vh: .45rem;
+  }
+  .js body {
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    background: #080e19;
+    cursor: pointer;
+  }
+  .js .deck {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(100vw, calc(100dvh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    background: var(--bg);
+  }
+  .js main { display: grid; min-height: 0; }
+  .js .slide { min-height: 0; border: 0; }
+}
+
+@media screen and (max-width: 820px) {
+  html:not(.js) .cover { grid-template-columns: 1fr; gap: 1.8rem; }
+  html:not(.js) .cover h1 span { display: inline; }
+  html:not(.js) .cover .lead { max-width: none; }
+  html:not(.js) .map { max-width: 35rem; }
+}
+@media screen and (max-width: 570px) {
+  html:not(.js) .masthead { font-size: .72rem; }
+  html:not(.js) .slide { align-content: start; }
+  html:not(.js) .two-col, html:not(.js) .pipeline { grid-template-columns: 1fr; }
+  html:not(.js) .chart-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 4.2rem; gap: .35rem; }
+  html:not(.js) .chart { font-size: .84em; }
+  html:not(.js) .bar { gap: .25em; }
+  html:not(.js) .scoreboard { grid-template-columns: 1fr; }
+  html:not(.js) .scoreboard > div { display: grid; align-items: center; grid-template-columns: 5rem 1fr; gap: .75rem; }
+  html:not(.js) .scoreboard .number { margin: 0; }
+  html:not(.js) .sources { gap: .45rem; font-size: .83em; }
+  html:not(.js) .sources .number { font-size: clamp(1.12rem, calc(5.8 * var(--vw)), 1.75rem); }
+  html:not(.js) .takeaways div { grid-template-columns: 1fr; gap: .35rem; }
+}
+@media print {
+  @page { size: a4 landscape; margin: 10mm; }
+  :root {
+    color-scheme: light;
+    --bg: #fff; --panel: #eef2f6; --ink: #111a2b; --muted: #3b4960;
+    --line: #a0aec0; --track: #e7edf4; --rail: #9eafc4; --teal: #006c5e;
+    --lime: #416618; --violet: #673a98; --orange: #8d480a; --pink: #922650;
+    --gutter: 7mm;
+  }
+  body { font-size: 11pt; }
+  .masthead { display: none; }
+  .slide, .js .slide, .js .slide[hidden] {
+    display: grid; min-height: 180mm; padding: 8mm var(--gutter);
+    gap: 4mm; break-after: page; break-inside: avoid; border: 0;
+  }
+  .slide:last-child { break-after: auto; }
+  .cover { grid-template-columns: 1.07fr 1fr; background: none; }
+  .cover h1 span { display: block; }
+  h1 { font-size: 38pt; } h2 { font-size: 29pt; }
+  .number { font-size: 26pt; }
+  .bar::before { print-color-adjust: exact; }
+  .pipeline li:nth-child(1) { --stage: #8d480a; }
+  .pipeline li:nth-child(2) { --stage: #3b4960; }
+  .pipeline li:nth-child(3) { --stage: #755500; }
+}
+</style>
+</head>
+<body>
+<div class="deck">
+<header class="masthead frame">
+  <a class="brand" href="#inicio">Small-Table</a>
+  <span>Laboratorio Integrador · Ciencia de Datos 2026</span>
+</header>
+
+<main class="frame">
+  <section class="slide cover" id="inicio" aria-labelledby="titulo">
+    <div>
+      <p class="label">Situación 7 · Properati</p>
+      <h1 id="titulo">Reclamos urgentes <span>de inmobiliarias</span></h1>
+      <p class="lead">¿A quién debería llamar primero Cuentas y Retención?</p>
+      <p class="cover-meta">Alcance nacional · Presentación de cierre · 1 de diciembre de 2026</p>
+    </div>
+    <nav class="map" aria-label="Mapa de entregas">
+      <a class="from" href="#problema"><small>Entrega 0</small><strong>Definir la decisión</strong></a>
+      <a class="layers" href="#datos"><small>Entrega 1</small><strong>Bronze → Silver → Gold</strong></a>
+      <a class="predict" href="#modelo"><small>Entrega 2 · Desde Silver</small><strong>Ranking de riesgo</strong></a>
+      <a class="ask" href="#sql"><small>Entrega 4 · Desde Gold</small><strong>Text-to-SQL</strong></a>
+      <a class="enrich" href="#texto"><small>Entrega 3</small><strong>Ranking con texto</strong></a>
+      <a class="search" href="#rag"><small>Entrega 4 · Desde Gold</small><strong>RAG</strong></a>
+      <a class="pending" href="#cierre"><small>Entrega 5</small><strong>Agente pendiente</strong></a>
+    </nav>
+  </section>
+
+  <section class="slide" id="problema" aria-labelledby="t0">
+    <header class="slide-head">
+      <p class="label">Entrega 0 · Planteo</p>
+      <h2 id="t0">Diez llamadas para empezar el día</h2>
+      <p class="lead">En el caso ficticio, las inmobiliarias pagan una suscripción por el portal y el CRM de Properati.</p>
+    </header>
+    <div class="two-col">
+      <div class="rule stack">
+        <h3>La decisión</h3>
+        <p>Cuentas y Retención necesitaba decidir qué reclamos atender antes del día siguiente. Un ejecutivo dijo que podía hacer <strong>diez buenas llamadas por día</strong>, y tomamos ese número como referencia para la agenda.</p>
+      </div>
+      <div class="rule stack">
+        <h3>Nuestra propuesta inicial</h3>
+        <p>Vincular los reclamos con las cuentas para proponer una agenda priorizada por inmobiliaria, con los reclamos asociados y un resumen de cada cuenta.</p>
+      </div>
+    </div>
+    <div class="callout stack">
+      <h3>Hallazgo de la exploración</h3>
+      <p>En la exploración, los <strong>5.285 reclamos</strong> se pudieron vincular con una inmobiliaria del CRM. También vimos que los archivos de consultas cambiaban de formato entre 2025 y 2026.</p>
+    </div>
+    <footer class="refs"><a href="ficha.md">Ficha de situación</a></footer>
+  </section>
+
+  <section class="slide" id="datos" aria-labelledby="t1">
+    <header class="slide-head">
+      <p class="label">Entrega 1 · Ingeniería de datos</p>
+      <h2 id="t1">Tres fuentes, un modelo de datos</h2>
+    </header>
+    <div class="sources" aria-label="Volumen de entrada">
+      <div><strong class="number">5.285</strong>Reclamos</div>
+      <div><strong class="number">2.508</strong>Registros de inmobiliarias</div>
+      <div><strong class="number">938.723</strong>Consultas de dos sistemas</div>
+    </div>
+    <ol class="pipeline">
+      <li><h3>Bronze</h3><p>Cargamos las tres fuentes en Databricks conservando sus valores de origen. Las consultas quedaron en dos tablas porque el sistema cambió entre 2025 y 2026.</p></li>
+      <li><h3>Silver</h3><p>Unificamos los dos formatos de consultas, tipamos los datos y guardamos los rechazos con su motivo. De 938.723 filas de consultas, quedaron <strong>929.429 válidas</strong> y <strong>9.294 copias exactas sobrantes</strong> fueron a cuarentena.</p></li>
+      <li><h3>Gold</h3><p>Publicamos dos tablas de hechos, con una fila por reclamo y una por consulta dentro de su sistema de origen. Cinco dimensiones permiten analizar los eventos por inmobiliaria, canal, fecha, categoría y prioridad.</p></li>
+    </ol>
+    <p class="callout small">Verificamos la corrida completa en Databricks. Los conteos de entrada y salida coincidieron en Bronze, las filas válidas y en cuarentena sumaron el total en Silver, y revisamos los vínculos de Gold con inmobiliarias y canales.</p>
+    <footer class="refs"><a href="docs/arquitectura_medallion.md">Arquitectura</a><a href="docs/gold/modelo_gold.md">Contrato Gold</a><a href="notebooks/E1-ingenieria-datos/README.md">Ejecución y controles</a></footer>
+  </section>
+
+  <section class="slide ml" id="modelo" aria-labelledby="t2">
+    <header class="slide-head">
+      <p class="label">Entrega 2 · Features y ML</p>
+      <h2 id="t2">El historial mejora el ranking</h2>
+      <p class="lead">A partir de Silver, armamos una fila por inmobiliaria activa y día de corte. Usamos siete variables de su historial: conteos de reclamos y consultas en los últimos 30 y 90 días, días desde el último reclamo y la última consulta, y antigüedad de la cuenta.</p>
+    </header>
+    <div class="cutoff">
+      <span>Historial disponible hasta el corte</span>
+      <span aria-hidden="true">→</span>
+      <strong>Inmobiliaria activa al corte</strong>
+      <span aria-hidden="true">→</span>
+      <span>¿Registró una baja en los 30 días siguientes?</span>
+    </div>
+    <figure aria-label="Comparación de modelos de riesgo a 30 días">
+      <div class="chart" role="table" aria-label="Resultados de E2">
+        <div class="chart-row chart-head" role="row"><span role="columnheader">Método</span><span role="columnheader">Precisión@10</span><span role="columnheader" class="recall">Recall@10</span></div>
+        <div class="chart-row" role="row"><span role="rowheader" class="method">Regla de reclamos recientes</span><div class="bar" role="cell" style="--value:33"><span>33,00 %</span></div><span class="recall" role="cell">12,53 %</span></div>
+        <div class="chart-row" role="row"><span role="rowheader" class="method">Logística con un conteo</span><div class="bar" role="cell" style="--value:33"><span>33,00 %</span></div><span class="recall" role="cell">12,53 %</span></div>
+        <div class="chart-row" role="row"><span role="rowheader" class="method">Logística con siete variables</span><div class="bar" role="cell" style="--value:57.67"><span>57,67 %</span></div><span class="recall" role="cell">21,41 %</span></div>
+        <div class="chart-row highlight" role="row"><span role="rowheader" class="method">Random Forest</span><div class="bar" role="cell" style="--value:68"><span>68,00 %</span></div><span class="recall" role="cell">25,32 %</span></div>
+      </div>
+      <figcaption class="chart-legend">Comparamos los cuatro métodos con un top 10 general por día durante 30 días de validación. Dejamos 30 días entre entrenamiento y validación para que las ventanas usadas para etiquetar las bajas del entrenamiento terminaran antes de que empezara la validación.</figcaption>
+    </figure>
+    <p class="callout small">Elegimos Random Forest para la agenda de demostración. En promedio, casi 7 de las 10 cuentas recomendadas registraron una baja en los 30 días siguientes. La agenda captó cerca de una de cada cuatro bajas observadas por día de corte.</p>
+    <footer class="refs"><a href="notebooks/E2-features-modelos/experimentos.md">Bitácora y análisis de errores</a><a href="notebooks/E2-features-modelos/hallazgos.md">Hallazgos para Retención</a></footer>
+  </section>
+
+  <section class="slide nlp" id="texto" aria-labelledby="t3">
+    <header class="slide-head">
+      <p class="label">Entrega 3 · NLP</p>
+      <h2 id="t3">Qué dice el reclamo también importa</h2>
+      <p class="lead">Normalizamos y enmascaramos los textos. Reunimos los reclamos de cada cuenta en una ventana de 90 días y probamos reglas temáticas y TF-IDF sobre el mismo Random Forest.</p>
+    </header>
+    <div class="chart" role="table" aria-label="Aporte del texto al Random Forest">
+      <div class="chart-row chart-head" role="row"><span role="columnheader">Variables</span><span role="columnheader">Precisión@10</span><span role="columnheader" class="recall">Recall@10</span></div>
+      <div class="chart-row" role="row"><span role="rowheader" class="method">Tabulares (E2)</span><div class="bar" role="cell" style="--value:68"><span>68,00 %</span></div><span class="recall" role="cell">25,32 %</span></div>
+      <div class="chart-row" role="row"><span role="rowheader" class="method">Tabulares + TF-IDF</span><div class="bar" role="cell" style="--value:70.67"><span>70,67 %</span></div><span class="recall" role="cell">26,50 %</span></div>
+      <div class="chart-row highlight" role="row"><span role="rowheader" class="method">Tabulares + reglas</span><div class="bar" role="cell" style="--value:72"><span>72,00 %</span></div><span class="recall" role="cell">26,63 %</span></div>
+    </div>
+    <div class="callout case">
+      <strong class="number">+4 pp</strong>
+      <p class="small">De precisión@10 con reglas y <strong>12 aciertos adicionales</strong> en los mismos 30 cortes. Una inmobiliaria que planteó cancelar por facturación pasó del puesto 15 al 3 y se dio de baja 30 días después.</p>
+    </div>
+    <footer class="refs"><a href="notebooks/E3-nlp/README.md">Comparación y revisión de casos</a><a href="notebooks/E3-nlp/ficha.md">Ficha de E3</a></footer>
+  </section>
+
+  <section class="slide tools" id="sql" aria-labelledby="t4">
+    <header class="slide-head">
+      <p class="label">Entrega 4 · Text-to-SQL</p>
+      <h2 id="t4">Preguntas en lenguaje natural sobre Gold</h2>
+    </header>
+    <blockquote class="question">«¿Cuántos reclamos abiertos hay en total?»</blockquote>
+    <p class="lead">El asistente genera una consulta con el contrato de Gold y la ejecuta en Databricks con una identidad de solo lectura.</p>
+    <div class="scoreboard" aria-label="Evaluación de cierre de Text-to-SQL">
+      <div><strong class="number">15/15</strong><p>Ejecución válida al primer intento</p></div>
+      <div><strong class="number">14/15</strong><p>Misma cantidad de filas que la referencia</p></div>
+      <div><strong class="number">5/15</strong><p><strong>Mismo contenido</strong> que el SQL de referencia</p></div>
+    </div>
+    <p class="callout small">En la corrida del 29/11, la pregunta de fin de semana devolvió la cantidad esperada de filas y valores distintos. La comparación estricta también puede penalizar diferencias de columnas.</p>
+    <footer class="refs"><a href="asistente.md">Evaluación del asistente</a><a href="docs/e4/preguntas_sql.json">15 preguntas de prueba</a></footer>
+  </section>
+
+  <section class="slide tools" id="rag" aria-labelledby="t5">
+    <header class="slide-head">
+      <p class="label">Entrega 4 · RAG</p>
+      <h2 id="t5">Responder con evidencia y vigencia</h2>
+      <p class="lead">El recuperador híbrido combina BM25 y TF-IDF sobre 5.285 textos de reclamos y 10 fragmentos de un protocolo sintético de retención, elaborado con asistencia de IA.</p>
+    </header>
+    <div class="two-col">
+      <div class="rule stack">
+        <strong class="number">1,00</strong>
+        <h3>Recall@3 de recuperación</h3>
+        <p class="small">Medido en 10 preguntas con evidencia esperada. El conjunto incluye dos preguntas adicionales para probar abstención.</p>
+      </div>
+      <div class="rag-example stack">
+        <h3>¿Cuál es el plazo vigente para contactar por un reclamo urgente?</h3>
+        <p><strong class="accent">24 horas hábiles.</strong></p>
+        <cite>Protocolo sintético · v2.0</cite>
+        <p class="small">En la prueba sobre salarios, el sistema se abstuvo por falta de evidencia.</p>
+      </div>
+    </div>
+    <p class="callout small">Las categorías imprecisas de Soporte introdujeron ruido al recuperar reclamos de facturación. La nomenclatura de planes del protocolo también difiere de Gold.</p>
+    <footer class="refs"><a href="asistente.md">Evaluación y errores de RAG</a><a href="docs/rag/protocolo_retencion.md">Protocolo sintético</a><a href="docs/e4/preguntas_rag.json">12 preguntas de prueba</a></footer>
+  </section>
+
+  <section class="slide close" id="cierre" aria-labelledby="t6">
+    <header class="slide-head">
+      <p class="label">Cierre · Small-Table</p>
+      <h2 id="t6">Qué quedó demostrado</h2>
+    </header>
+    <div class="takeaways">
+      <div style="--item:var(--violet)"><h3>Priorizar cuentas</h3><p>Con reglas de texto, 7,2 de cada diez cuentas priorizadas registraron una baja a 30 días, en promedio durante la validación.</p></div>
+      <div style="--item:var(--orange)"><h3>Consultar Gold</h3><p>Text-to-SQL ejecutó las 15 preguntas de cierre. Cinco respuestas coincidieron por contenido con la referencia.</p></div>
+      <div style="--item:var(--orange)"><h3>Recuperar evidencia</h3><p>RAG recuperó evidencia del protocolo versionado y mostró abstención ante una pregunta sin respaldo en el corpus.</p></div>
+    </div>
+    <p class="small">La evaluación del ranking cubre un período de validación. El efecto de las llamadas sobre la retención queda por medir.</p>
+    <p class="status">Entrega 5 · Agente pendiente</p>
+    <footer class="refs"><a href="README.md">Repositorio del proyecto</a></footer>
+  </section>
+</main>
+</div>
+
+<script>
+const slides = Array.from(document.querySelectorAll('main > section'));
+let current = 0;
+
+function render(focusHeading = false) {
+  current = Math.max(0, slides.findIndex((slide) => '#' + slide.id === location.hash));
+  slides.forEach((slide, index) => { slide.hidden = index !== current; });
+  if (focusHeading) {
+    const heading = slides[current].querySelector('h1, h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+}
+
+function go(index) {
+  if (index >= 0 && index < slides.length && index !== current) {
+    location.hash = slides[index].id;
+  }
+}
+
+window.addEventListener('hashchange', () => render(true));
+
+document.addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.detail === 0) return;
+  if (event.target.closest('a, button') || window.getSelection()?.type === 'Range') return;
+  go(current + (event.clientX < window.innerWidth / 2 ? -1 : 1));
+});
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
+  } catch {
+    // Fullscreen may be unavailable in an embedded preview.
+  }
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+  if (event.key.toLowerCase() === 'f') {
+    if (!event.repeat) toggleFullscreen();
+    return;
+  }
+  const targets = {
+    ArrowLeft: current - 1,
+    ArrowRight: current + 1,
+    PageUp: current - 1,
+    PageDown: current + 1,
+    Home: 0,
+    End: slides.length - 1
+  };
+  if (Object.hasOwn(targets, event.key)) {
+    event.preventDefault();
+    go(targets[event.key]);
+  }
+});
+
+document.documentElement.classList.add('js');
+render();
+</script>
+</body>
+</html>
