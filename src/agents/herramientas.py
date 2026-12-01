@@ -120,11 +120,12 @@ class CajaHerramientasRetencion:
         self,
         *,
         limite: int = 10,
+        mostrar_todas: bool = False,
         provincia: str | None = None,
         plan: str | None = None,
     ) -> dict[str, Any]:
-        """Genera la agenda diaria priorizada (máx. 10 cuentas) combinando Gold + E2 + NLP E3."""
-        top_n = max(1, min(int(limite or 10), 10))
+        """Genera la agenda priorizada (por defecto top 10 diario; o todas con `mostrar_todas=True`)."""
+        top_n = 100 if mostrar_todas else max(1, min(int(limite or 10), 100))
         cat = self.catalogo
 
         # Fecha de corte: último día con reclamos en Gold (evita depender de CURRENT_DATE)
@@ -177,7 +178,12 @@ class CajaHerramientasRetencion:
                 "nota_metodologica": "No se encontraron inmobiliarias activas para los filtros solicitados.",
             }
 
-        # 2) Reclamos de los últimos 90 días y abiertos de cuentas activas
+        # 2) Reclamos de cuentas activas (últimos 90d + abiertos por defecto; o todos si mostrar_todas=True)
+        filtro_ventana = (
+            ""
+            if mostrar_todas
+            else f"AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')"
+        )
         _, reclamos_raw = self.datos.ejecutar_sql(
             f"""
             SELECT
@@ -200,7 +206,7 @@ class CajaHerramientasRetencion:
               ON r.categoria_sk = c.categoria_sk
             WHERE i.es_actual = true
               AND i.fecha_baja IS NULL
-              AND (r.fecha_resolucion_sk IS NULL OR f.fecha >= '{inicio_90d}')
+              {filtro_ventana}
             """
         )
 
@@ -279,7 +285,11 @@ class CajaHerramientasRetencion:
 
             score_acotado = min(100, score)
             if score_acotado == 0:
-                continue
+                if mostrar_todas and recs:
+                    score_acotado = 5
+                    motivos.append(f"{len(recs)} reclamo(s) histórico(s) registrado(s)")
+                else:
+                    continue
 
             if score_acotado >= 70:
                 nivel = "CRÍTICO"
@@ -617,18 +627,22 @@ class CajaHerramientasRetencion:
             {
                 "name": "generar_agenda_priorizada",
                 "description": (
-                    "Genera la agenda diaria determinista de hasta 10 inmobiliarias activas priorizadas "
-                    "por riesgo de baja combinando datos Gold (E1), actividad/recencia (E2) y señales "
-                    "textuales NLP de reclamos (E3: intención de baja, sin respuesta, facturación, "
-                    "urgencia y calidad de consultas). Usala SIEMPRE que pidan armar la agenda del día, "
-                    "priorizar llamadas o listar cuentas urgentes."
+                    "Genera la agenda priorizada de inmobiliarias activas con reclamos combinando "
+                    "datos Gold (E1), actividad/recencia (E2) y señales textuales NLP (E3). Por defecto "
+                    "devuelve hasta 10 cuentas (capacidad diaria de un ejecutivo), pero si el usuario "
+                    "pide ver TODAS las inmobiliarias con reclamos o más de 10, pasá `mostrar_todas=true` "
+                    "o un `limite` mayor."
                 ),
                 "parameters": {
                     "type": "OBJECT",
                     "properties": {
                         "limite": {
                             "type": "INTEGER",
-                            "description": "Cantidad de cuentas a priorizar (1 a 10, defecto 10).",
+                            "description": "Cantidad de cuentas a devolver (defecto 10; hasta 100).",
+                        },
+                        "mostrar_todas": {
+                            "type": "BOOLEAN",
+                            "description": "Si es true, lista todas las inmobiliarias activas que tengan reclamos registrados (no solo el top 10).",
                         },
                         "provincia": {
                             "type": "STRING",

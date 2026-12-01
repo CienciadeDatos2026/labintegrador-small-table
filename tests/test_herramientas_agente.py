@@ -38,7 +38,7 @@ class TestHerramientasAgente(unittest.TestCase):
         self.assertIn("menciona_urgencia_explicita", senales)
 
     def test_tool1_generar_agenda_priorizada_respeta_tope_10_y_ordena_criticas(self) -> None:
-        res = self.caja.generar_agenda_priorizada(limite=50)  # debe acotar a 10
+        res = self.caja.generar_agenda_priorizada()  # defecto 10
         self.assertLessEqual(len(res["agenda"]), 10)
         self.assertGreaterEqual(len(res["agenda"]), 5)
         primera = res["agenda"][0]
@@ -46,6 +46,11 @@ class TestHerramientasAgente(unittest.TestCase):
         self.assertEqual(primera["id_inmobiliaria"], "INM-104")
         self.assertEqual(primera["nivel_riesgo"], "CRÍTICO")
         self.assertIn("menciona_intencion_baja", primera["senales_nlp_e3"])
+
+    def test_tool1_mostrar_todas_lista_todas_las_inmobiliarias_con_reclamos(self) -> None:
+        res = self.caja.generar_agenda_priorizada(mostrar_todas=True)
+        self.assertGreater(len(res["agenda"]), 10)
+        self.assertEqual(len(res["agenda"]), res["total_cuentas_con_senales"])
 
     def test_tool1_filtra_por_provincia_y_plan(self) -> None:
         res = self.caja.generar_agenda_priorizada(limite=5, provincia="Buenos Aires", plan="Profesional")
