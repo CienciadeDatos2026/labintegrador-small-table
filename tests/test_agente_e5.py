@@ -153,7 +153,8 @@ class TestAgenteRetencion(unittest.TestCase):
                 RespuestaConHerramientas(
                     texto=(
                         "¿Querés que revise `consultar_protocolo_retencion` o analice la cuenta "
-                        "con `consultar_datos_gold_sql` según `proto_v2_04_matriz_beneficios`?"
+                        "con `consultar_datos_gold_sql` según `proto_v2_04_matriz_beneficios` (sección 3.2) "
+                        "y Nota de Crédito (sección 3.4)?"
                     ),
                     llamadas=[],
                     modelo="stub",
@@ -167,6 +168,8 @@ class TestAgenteRetencion(unittest.TestCase):
         self.assertNotIn("consultar_protocolo_retencion", res.respuesta)
         self.assertNotIn("consultar_datos_gold_sql", res.respuesta)
         self.assertNotIn("proto_v2_04_matriz_beneficios", res.respuesta)
+        self.assertNotIn("sección 3.2", res.respuesta)
+        self.assertNotIn("sección 3.4", res.respuesta)
         self.assertIn("protocolo vigente de retención", res.respuesta)
         # Las citas técnicas internas se preservan para observabilidad y auditoría
         self.assertIn("proto_v2_04_matriz_beneficios", res.citas)

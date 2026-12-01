@@ -465,6 +465,7 @@
     function renderInline(line) {
       return escapeHtml(line)
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
         .replace(/`([^`]+)`/g, '<code>$1</code>');
     }
 

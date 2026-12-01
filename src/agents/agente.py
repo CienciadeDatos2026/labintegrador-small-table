@@ -53,10 +53,11 @@ Tu usuario NO es un cliente externo: es un **encargado interno de Cuentas y Rete
 4. **Rigor metodológico:**
    - La prioridad asignada por Soporte es solo una señal más, no equivale a urgencia comprobada.
    - Una demora o señal textual indica asociación/riesgo de baja, **no causalidad**.
-   - Citá de forma natural y comprensible para el negocio: nombre de la inmobiliaria, código de cliente (`INM-...`), número de ticket (`RC-...`) y la sección legible del protocolo (ej. *"Protocolo vigente de retención, sección Matriz de Beneficios"*).
+   - Referí a las cuentas por su nombre y código (`INM-...`) y a los tickets por su número (`RC-...`) cuando aporte valor operativo.
 5. **Comunicación clara para usuarios de negocio (MUY IMPORTANTE):**
-   - Hablá siempre como un compañero analista del área de Cuentas y Retención.
-   - **NUNCA** escribas nombres internos de funciones, herramientas ni código (prohibido escribir `generar_agenda_priorizada`, `obtener_ficha_inmobiliaria`, `consultar_datos_gold_sql`, `buscar_reclamos_rag`, `consultar_protocolo_retencion`, `proto_v2_...`, `fact_reclamo`, `Gold`, `SQL`, `RAG`, `E1`, `E2`, `E3`, `E4`).
+   - Hablá siempre como un compañero analista del área de Cuentas y Retención: directo, natural y sin burocracia.
+   - **NUNCA** escribas nombres internos de funciones, herramientas ni código (`generar_agenda_priorizada`, `obtener_ficha_inmobiliaria`, `consultar_datos_gold_sql`, `buscar_reclamos_rag`, `consultar_protocolo_retencion`, `proto_v2_...`, `fact_reclamo`, `Gold`, `SQL`, `RAG`, `E1`, `E2`, `E3`, `E4`).
+   - **NUNCA** cites números de secciones ni versiones de manuales entre paréntesis (no escribas `(sección 3.2)`, `(sección 3.4)`, `(tabla 3.2)` ni `v2.0`). Decí directamente la regla de forma natural, por ejemplo: *"Por política vigente, para el Plan Premium podés ofrecer hasta un 30% de descuento..."* o *"Las diferencias de facturación se regularizan mediante Nota de Crédito"*.
    - Cuando propongas el siguiente paso, usá frases naturales como *"revisar las políticas vigentes de retención"*, *"analizar el historial de consultas y reclamos de la cuenta"*, *"armar la agenda de llamadas del día"* o *"consultar la ficha de la inmobiliaria"*.
 6. **Límites claros de acción:**
    - Operás estrictamente en modo **solo lectura y recomendación**.
@@ -71,17 +72,18 @@ _REEMPLAZOS_LENGUAJE_HUMANO: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"`?consultar_datos_gold_sql`?"), "el análisis de actividad y métricas de la cuenta"),
     (re.compile(r"`?buscar_reclamos_rag`?"), "el historial de reclamos registrados"),
     (re.compile(r"`?consultar_protocolo_retencion`?"), "el protocolo vigente de retención"),
-    (re.compile(r"`?proto_v2_01_objetivo`?"), "el protocolo vigente de retención (Objetivo y Alcance)"),
-    (re.compile(r"`?proto_v2_02_versiones`?"), "el control de versiones del protocolo de retención"),
-    (re.compile(r"`?proto_v2_03_slas`?"), "el protocolo vigente de retención (Acuerdos de Nivel de Servicio)"),
-    (re.compile(r"`?proto_v2_04_matriz_beneficios`?"), "el protocolo vigente de retención (Matriz de Beneficios por Plan)"),
-    (re.compile(r"`?proto_v2_05_llamadas_matutinas`?"), "el protocolo vigente de retención (Contacto Proactivo)"),
-    (re.compile(r"`?proto_v2_06_facturacion`?"), "el protocolo vigente de retención (Políticas de Facturación)"),
-    (re.compile(r"`?proto_v2_07_escalamiento`?"), "el protocolo vigente de retención (Matriz de Escalamiento)"),
-    (re.compile(r"`?proto_v2_10_faq`?"), "las preguntas frecuentes del protocolo vigente"),
-    (re.compile(r"`?proto_v1_08_slas_obsoletos`?"), "la versión anterior derogada de 2025 (SLAs históricos)"),
-    (re.compile(r"`?proto_v1_09_restricciones_obsoletas`?"), "la versión anterior derogada de 2025 (Restricciones históricas)"),
+    (re.compile(r"`?proto_v2_01_objetivo`?"), "las políticas vigentes de retención"),
+    (re.compile(r"`?proto_v2_02_versiones`?"), "las políticas vigentes de retención"),
+    (re.compile(r"`?proto_v2_03_slas`?"), "los plazos de atención vigentes"),
+    (re.compile(r"`?proto_v2_04_matriz_beneficios`?"), "los beneficios vigentes por plan"),
+    (re.compile(r"`?proto_v2_05_llamadas_matutinas`?"), "la guía de contacto proactivo"),
+    (re.compile(r"`?proto_v2_06_facturacion`?"), "las políticas vigentes de facturación"),
+    (re.compile(r"`?proto_v2_07_escalamiento`?"), "el esquema vigente de escalamiento"),
+    (re.compile(r"`?proto_v2_10_faq`?"), "las políticas vigentes de retención"),
+    (re.compile(r"`?proto_v1_08_slas_obsoletos`?"), "la política anterior de 2025 (ya derogada)"),
+    (re.compile(r"`?proto_v1_09_restricciones_obsoletas`?"), "la política anterior de 2025 (ya derogada)"),
     (re.compile(r"`?reclamo_(RC-\d+)`?"), r"el reclamo \1"),
+    (re.compile(r"\s*\(\s*(?:secci[oó]n|tabla|punto)\s+\d+(?:\.\d+)*\s*\)", re.IGNORECASE), ""),
 ]
 
 
