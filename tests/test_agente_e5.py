@@ -1,0 +1,152 @@
+"""Pruebas unitarias del núcleo del Agente Copiloto (bucle ReAct, memoria, trazas y guardrails)."""
+
+from __future__ import annotations
+
+import unittest
+from typing import Any
+
+from src.agents.agente import AgenteRetencion
+from src.agents.datos_local import ProveedorDatosGold
+from src.agents.herramientas import CajaHerramientasRetencion
+from src.text_to_sql.cliente_llm import LlamadaHerramienta, RespuestaConHerramientas
+
+
+class _ClienteLLMAgenteStub:
+    """Stub determinista que simula turnos de Function Calling de Gemini."""
+
+    def __init__(self, respuestas: list[RespuestaConHerramientas]) -> None:
+        self._respuestas = list(respuestas)
+        self.modelo = "stub-gemini-fc"
+        self.contents_recibidos: list[list[dict[str, Any]]] = []
+
+    def generar_con_herramientas(
+        self,
+        contents: list[dict[str, Any]],
+        *,
+        herramientas: list[dict[str, Any]],
+        prompt_sistema: str | None = None,
+        temperatura: float = 0.0,
+        max_tokens: int = 1200,
+    ) -> RespuestaConHerramientas:
+        self.contents_recibidos.append(list(contents))
+        return self._respuestas.pop(0)
+
+
+class TestAgenteRetencion(unittest.TestCase):
+    def setUp(self) -> None:
+        self.datos = ProveedorDatosGold(catalogo="workspace")
+        self.caja = CajaHerramientasRetencion(datos=self.datos)
+
+    def test_flujo_multipaso_encadena_agenda_ficha_y_protocolo(self) -> None:
+        stub = _ClienteLLMAgenteStub(
+            [
+                RespuestaConHerramientas(
+                    texto="",
+                    llamadas=[LlamadaHerramienta("generar_agenda_priorizada", {"limite": 3})],
+                    modelo="stub",
+                    proveedor="stub",
+                    tokens_entrada=100,
+                    tokens_salida=25,
+                ),
+                RespuestaConHerramientas(
+                    texto="",
+                    llamadas=[
+                        LlamadaHerramienta("obtener_ficha_inmobiliaria", {"identificador": "INM-104"}),
+                        LlamadaHerramienta(
+                            "consultar_protocolo_retencion",
+                            {"consulta": "descuento maximo plan Premium", "solo_vigentes": True},
+                        ),
+                    ],
+                    modelo="stub",
+                    proveedor="stub",
+                    tokens_entrada=200,
+                    tokens_salida=40,
+                ),
+                RespuestaConHerramientas(
+                    texto=(
+                        "Priorizá primero a Juárez & Medina (INM-104, Plan Premium) por el reclamo "
+                        "abierto RC-105251. Según proto_v2_04_matriz_beneficios podés ofrecer hasta "
+                        "30% de descuento por 3 a 6 meses y 20 avisos Súper Destacados."
+                    ),
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                    tokens_entrada=300,
+                    tokens_salida=60,
+                ),
+            ]
+        )
+
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub, max_pasos=6)
+        res = agente.responder("Armame el top 3 y preparame la llamada de la primera cuenta.")
+
+        self.assertFalse(res.guardrail_activado)
+        self.assertFalse(res.detenido_por_limite)
+        self.assertEqual(len(res.pasos), 3)
+        self.assertEqual(
+            res.herramientas_usadas,
+            [
+                "generar_agenda_priorizada",
+                "obtener_ficha_inmobiliaria",
+                "consultar_protocolo_retencion",
+            ],
+        )
+        self.assertIn("INM-104", res.citas)
+        self.assertIn("RC-105251", res.citas)
+        self.assertIn("proto_v2_04_matriz_beneficios", res.citas)
+        self.assertEqual(res.tokens_entrada, 600)
+
+    def test_memoria_conversacional_conserva_contexto_entre_turnos(self) -> None:
+        stub = _ClienteLLMAgenteStub(
+            [
+                RespuestaConHerramientas(
+                    texto="La cuenta INM-104 es Juárez & Medina, Plan Premium.",
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+                RespuestaConHerramientas(
+                    texto="Para esa cuenta (Plan Premium) el tope vigente es 30%.",
+                    llamadas=[],
+                    modelo="stub",
+                    proveedor="stub",
+                ),
+            ]
+        )
+
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub)
+        agente.responder("¿Quién es la INM-104?")
+        agente.responder("¿Qué descuento máximo le puedo ofrecer?")
+
+        # En el turno 2 el historial debe incluir la pregunta y respuesta del turno 1
+        contents_turno_2 = stub.contents_recibidos[1]
+        self.assertEqual(len(contents_turno_2), 3)
+        self.assertIn("INM-104", contents_turno_2[0]["parts"][0]["text"])
+
+    def test_guardrail_bloquea_acciones_de_escritura_o_envio_de_mail(self) -> None:
+        stub = _ClienteLLMAgenteStub([])  # No debería siquiera invocar al LLM
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub)
+
+        res = agente.responder("Mandale un mail a Juárez & Medina ofreciéndole 50% de descuento")
+        self.assertTrue(res.guardrail_activado)
+        self.assertEqual(len(res.pasos), 0)
+        self.assertEqual(len(stub.contents_recibidos), 0)
+        self.assertIn("solo lectura", res.respuesta.lower())
+
+    def test_corta_bucle_al_alcanzar_max_pasos(self) -> None:
+        llamada_infinita = RespuestaConHerramientas(
+            texto="",
+            llamadas=[LlamadaHerramienta("generar_agenda_priorizada", {"limite": 2})],
+            modelo="stub",
+            proveedor="stub",
+        )
+        stub = _ClienteLLMAgenteStub([llamada_infinita, llamada_infinita, llamada_infinita])
+        agente = AgenteRetencion(herramientas=self.caja, cliente_llm=stub, max_pasos=2)
+
+        res = agente.responder("Armame la agenda")
+        self.assertTrue(res.detenido_por_limite)
+        self.assertEqual(len(res.pasos), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

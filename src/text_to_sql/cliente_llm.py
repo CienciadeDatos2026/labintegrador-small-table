@@ -11,7 +11,7 @@ están ya presentes en el entorno del sistema.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -35,6 +35,28 @@ class RespuestaLLM:
     texto: str
     modelo: str
     proveedor: str
+    tokens_entrada: int | None = None
+    tokens_salida: int | None = None
+    latencia_ms: int = 0
+
+
+@dataclass
+class LlamadaHerramienta:
+    """Invocación de función solicitada por el modelo (Function Calling)."""
+
+    nombre: str
+    argumentos: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RespuestaConHerramientas:
+    """Respuesta estructurada de un turno con Function Calling nativo."""
+
+    texto: str
+    llamadas: list[LlamadaHerramienta] = field(default_factory=list)
+    raw_parts: list[dict[str, Any]] = field(default_factory=list)
+    modelo: str = ""
+    proveedor: str = ""
     tokens_entrada: int | None = None
     tokens_salida: int | None = None
     latencia_ms: int = 0
@@ -248,4 +270,67 @@ class ClienteLLM:
             proveedor=self.proveedor,
             tokens_entrada=uso.get("prompt_tokens"),
             tokens_salida=uso.get("completion_tokens"),
+        )
+
+    def generar_con_herramientas(
+        self,
+        contents: list[dict[str, Any]],
+        *,
+        herramientas: list[dict[str, Any]],
+        prompt_sistema: str | None = None,
+        temperatura: float = 0.1,
+        max_tokens: int = 1400,
+    ) -> RespuestaConHerramientas:
+        """Invoca Function Calling nativo sobre Gemini API preservando las partes crudas."""
+        if self.proveedor != "gemini":
+            raise ErrorClienteLLM(
+                "generar_con_herramientas requiere LLM_PROVIDER=gemini en esta implementación."
+            )
+
+        inicio = time.perf_counter()
+        modelo_url = urllib.parse.quote(self.modelo, safe="")
+        url = f"{self.base_url}/{modelo_url}:generateContent?key={urllib.parse.quote(self.api_key, safe='')}"
+
+        payload: dict[str, Any] = {
+            "contents": contents,
+            "tools": [{"functionDeclarations": herramientas}],
+            "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+            "generationConfig": {
+                "temperature": temperatura,
+                "maxOutputTokens": max_tokens,
+            },
+        }
+        if prompt_sistema:
+            payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}
+
+        data = self._post_json(url, payload, headers={"Content-Type": "application/json"})
+
+        candidatos = data.get("candidates") or []
+        if not candidatos:
+            bloqueo = data.get("promptFeedback", {})
+            raise ErrorClienteLLM(f"Gemini no devolvió candidatos en Function Calling: {bloqueo}")
+
+        partes = candidatos[0].get("content", {}).get("parts") or []
+        textos: list[str] = []
+        llamadas: list[LlamadaHerramienta] = []
+        for parte in partes:
+            if "text" in parte and parte["text"]:
+                textos.append(str(parte["text"]))
+            if "functionCall" in parte and isinstance(parte["functionCall"], dict):
+                fc = parte["functionCall"]
+                nombre = str(fc.get("name") or "").strip()
+                args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
+                if nombre:
+                    llamadas.append(LlamadaHerramienta(nombre=nombre, argumentos=args))
+
+        uso = data.get("usageMetadata") or {}
+        return RespuestaConHerramientas(
+            texto="".join(textos).strip(),
+            llamadas=llamadas,
+            raw_parts=partes,
+            modelo=self.modelo,
+            proveedor=self.proveedor,
+            tokens_entrada=uso.get("promptTokenCount"),
+            tokens_salida=uso.get("candidatesTokenCount"),
+            latencia_ms=int((time.perf_counter() - inicio) * 1000),
         )
