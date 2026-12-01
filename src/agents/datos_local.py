@@ -638,6 +638,12 @@ def exportar_gold_a_sqlite(
 
 def crear_sesion_databricks(perfil: str | None = None) -> Any:
     """Crea una sesión Spark Serverless vía `databricks-connect` para consultar Gold en vivo."""
+    import os
+
+    from src.text_to_sql.cliente_llm import cargar_env_local
+
+    cargar_env_local(RAIZ_REPO / ".env")
+
     try:
         from databricks.connect import DatabricksSession  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -647,7 +653,12 @@ def crear_sesion_databricks(perfil: str | None = None) -> Any:
             "a `data/gold/gold_local.sqlite`."
         ) from exc
 
+    host = (os.getenv("DATABRICKS_HOST") or "").strip()
+    token = (os.getenv("DATABRICKS_TOKEN") or "").strip()
+
     builder = DatabricksSession.builder
-    if perfil:
+    if host and token:
+        builder = builder.host(host).token(token)
+    elif perfil:
         builder = builder.profile(perfil)
     return builder.serverless(True).getOrCreate()

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 RAIZ_REPO = Path(__file__).resolve().parent
@@ -121,10 +122,33 @@ def _verificar_api_key() -> bool:
     return True
 
 
+def _asegurar_venv_para_databricks() -> None:
+    """Si se pasó `--databricks` fuera del `.venv`, relanza usando el Python del `.venv`."""
+    if "--databricks" not in sys.argv[1:]:
+        return
+    try:
+        import databricks.connect  # noqa: F401  # type: ignore[import-not-found]
+        return
+    except ImportError:
+        pass
+
+    candidatos = [
+        RAIZ_REPO / ".venv" / "Scripts" / "python.exe",
+        RAIZ_REPO / ".venv" / "bin" / "python",
+    ]
+    for py_venv in candidatos:
+        if py_venv.is_file() and Path(sys.executable).resolve() != py_venv.resolve():
+            print(f"Usando entorno virtual del proyecto ({py_venv.relative_to(RAIZ_REPO)})...")
+            res = subprocess.run([str(py_venv), str(Path(__file__).resolve()), *sys.argv[1:]])
+            sys.exit(res.returncode)
+
+
 def main() -> None:
     if sys.version_info < (3, 10):
         print("Se requiere Python 3.10 o superior para ejecutar el chatbot local.")
         sys.exit(1)
+
+    _asegurar_venv_para_databricks()
 
     if str(RAIZ_REPO) not in sys.path:
         sys.path.insert(0, str(RAIZ_REPO))
