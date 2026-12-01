@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import date
+from decimal import Decimal
+import json
 import unittest
 from typing import Any
 
 from src.agents.agente import AgenteRetencion
 from src.agents.datos_local import ProveedorDatosGold
 from src.agents.herramientas import CajaHerramientasRetencion
-from src.text_to_sql.cliente_llm import LlamadaHerramienta, RespuestaConHerramientas
+from src.text_to_sql.cliente_llm import LlamadaHerramienta, RespuestaConHerramientas, _json_default
 
 
 class _ClienteLLMAgenteStub:
@@ -181,6 +184,12 @@ class TestAgenteRetencion(unittest.TestCase):
         self.assertIn("protocolo vigente de retención", res.respuesta)
         # Las citas técnicas internas se preservan para observabilidad y auditoría
         self.assertIn("proto_v2_04_matriz_beneficios", res.citas)
+
+    def test_json_default_serializa_decimal_y_date_de_spark(self) -> None:
+        payload = {"tarifa": Decimal("330000.50"), "fecha": date(2026, 7, 31)}
+        serializado = json.loads(json.dumps(payload, default=_json_default))
+        self.assertEqual(serializado["tarifa"], 330000.5)
+        self.assertEqual(serializado["fecha"], "2026-07-31")
 
 
 if __name__ == "__main__":

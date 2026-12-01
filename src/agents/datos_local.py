@@ -91,7 +91,7 @@ def _crear_esquema_sqlite(conn: sqlite3.Connection) -> None:
             razon_social TEXT,
             cuit TEXT,
             provincia TEXT,
-            localidad TEXT,
+            zona TEXT,
             plan TEXT,
             tarifa_mensual_ars REAL,
             fecha_alta TEXT,

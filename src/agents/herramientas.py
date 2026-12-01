@@ -149,7 +149,7 @@ class CajaHerramientasRetencion:
                 id_inmobiliaria,
                 razon_social,
                 provincia,
-                localidad,
+                zona,
                 COALESCE(plan, 'sin_plan') AS plan,
                 COALESCE(tarifa_mensual_ars, 0) AS tarifa_mensual_ars,
                 fecha_alta
@@ -369,7 +369,7 @@ class CajaHerramientasRetencion:
             f"""
             SELECT
                 inmobiliaria_sk, id_inmobiliaria, razon_social, cuit, provincia,
-                localidad, COALESCE(plan, 'sin_plan') AS plan,
+                zona, COALESCE(plan, 'sin_plan') AS plan,
                 COALESCE(tarifa_mensual_ars, 0) AS tarifa_mensual_ars,
                 fecha_alta, fecha_baja
             FROM {cat}.gold.dim_inmobiliaria
@@ -470,7 +470,7 @@ class CajaHerramientasRetencion:
                 "plan": str(cta.get("plan") or "sin_plan"),
                 "tarifa_mensual_ars": float(cta.get("tarifa_mensual_ars") or 0.0),
                 "provincia": str(cta.get("provincia") or ""),
-                "localidad": str(cta.get("localidad") or ""),
+                "zona": str(cta.get("zona") or ""),
                 "fecha_alta": str(cta.get("fecha_alta") or ""),
                 "fecha_baja": str(cta["fecha_baja"]) if cta.get("fecha_baja") else None,
                 "estado_cuenta": "baja" if cta.get("fecha_baja") else "activa",

@@ -12,6 +12,8 @@ están ya presentes en el entorno del sistema.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -82,6 +84,15 @@ def cargar_env_local(ruta_env: str | Path | None = None) -> dict[str, str]:
         if clave not in os.environ or not os.environ[clave]:
             os.environ[clave] = valor
     return cargadas
+
+
+def _json_default(obj: Any) -> Any:
+    """Serializa tipos de Spark/SQL (Decimal, date, datetime) a JSON válido."""
+    if isinstance(obj, Decimal):
+        return float(obj)
+    if isinstance(obj, (date, datetime)):
+        return obj.isoformat()
+    return str(obj)
 
 
 class ErrorClienteLLM(RuntimeError):
@@ -164,7 +175,7 @@ class ClienteLLM:
         *,
         reintentos_http: int = 3,
     ) -> dict[str, Any]:
-        cuerpo = json.dumps(payload).encode("utf-8")
+        cuerpo = json.dumps(payload, default=_json_default).encode("utf-8")
         ultimo_error: Exception | None = None
         for intento in range(reintentos_http + 1):
             req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
