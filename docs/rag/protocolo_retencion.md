@@ -65,12 +65,11 @@ Para evitar la fuga de inmobiliarias antes de recibir atención, los tiempos má
 
 Los ejecutivos de Cuentas y Retención tienen facultades delegadas directas para aplicar las siguientes acciones de retención según el plan de la inmobiliaria:
 
-| Plan de la Cuenta | Descuento Máximo en Tarifa | Plazo Máximo del Descuento | Bonificación de Avisos Destacados | Asignación de Ejecutivo Dedicado |
+| Plan de la Cuenta (Gold / Comercial) | Descuento Máximo en Tarifa | Plazo Máximo del Descuento | Bonificación de Avisos Destacados | Asignación de Ejecutivo Dedicado |
 | :--- | :--- | :--- | :--- | :--- |
-| **Plan Oro / Platino** | **Hasta 30% off** | 3 a 6 meses de facturación | Paquete de hasta 20 avisos *Súper Destacados* por 60 días | Sí, ejecutivo de retención asignado exclusivo |
-| **Plan Plata** | **Hasta 20% off** | 3 meses de facturación | Paquete de hasta 10 avisos *Destacados* por 45 días | No (atención por equipo senior de retención) |
-| **Plan Bronce** | **Hasta 10% off** | 2 meses de facturación | Paquete de 3 avisos *Destacados* por 30 días | No |
-| **Plan Básico / Estándar** | **Hasta 5% off** | 1 mes de facturación | 1 aviso *Destacado* por 15 días | No |
+| **Plan Premium (Oro / Platino)** | **Hasta 30% off** | 3 a 6 meses de facturación | Paquete de hasta 20 avisos *Súper Destacados* por 60 días | Sí, ejecutivo de retención asignado exclusivo |
+| **Plan Profesional (Plata)** | **Hasta 20% off** | 3 meses de facturación | Paquete de hasta 10 avisos *Destacados* por 45 días | No (atención por equipo senior de retención) |
+| **Plan Básico (Bronce / Estándar)** | **Hasta 10% off** | 1 a 2 meses de facturación | Paquete de hasta 3 avisos *Destacados* por 30 días | No |
 
 ---
 

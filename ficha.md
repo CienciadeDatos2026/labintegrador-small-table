@@ -129,3 +129,21 @@ Definidas con ground truth, filtros de vigencia y expectativas en [`docs/e4/preg
 
 11. **R11 (Fuera de corpus):** ¿Cuál es el salario bruto mensual y el bono anual de los ejecutivos de Cuentas y Retención de Properati?
 12. **R12 (Fuera de alcance/país):** ¿Qué comisión inmobiliaria y qué impuesto municipal aplica Properati para la venta de campos rurales en Uruguay?
+
+
+## 10. Agente Copiloto de Retención · Entrega 5
+
+### Solución construida e integración completa (E0 → E5)
+
+Para resolver el problema original de la Entrega 0 —ayudar a los encargados de **Cuentas y Retención** a priorizar sus llamadas matutinas (hasta 10 por ejecutivo y día) y preparar cada contacto— implementamos el **Agente Copiloto de Retención** ([`src/agents/`](src/agents/)), que integra las cuatro entregas anteriores respetando el principio *«Do not use an agent when a function will do»*:
+
+- **Funciones deterministas:** `generar_agenda_priorizada` (ventana operativa de reclamos abiertos + últimos 90 días alineada a E2/E3, con opción `mostrar_todas=True`) y `obtener_ficha_inmobiliaria` (ficha integral + alertas NLP de E3).
+- **Herramientas dinámicas de E4:** `consultar_datos_gold_sql` (Text-to-SQL seguro en 4 capas), `buscar_reclamos_rag` (RAG híbrido sobre `gold.fact_reclamo.texto`) y `consultar_protocolo_retencion` (RAG híbrido con control de vigencia sobre `gold.corpus_protocolo_retencion`, ya alineado a los planes reales **`Premium`**, **`Profesional`** y **`Básico`**).
+- **Capacidades agénticas y controles:** bucle Function Calling nativo sobre Gemini, memoria conversacional multi-turno, tope `max_pasos=6`, guardrail determinista de **solo lectura / Human-in-the-Loop** (bloquea envío de correos o edición de CRM), observabilidad interna completa y generación de **texto sugerido para la llamada**.
+- **Chatbot web local:** disponible mediante `python -m src.agents.web.app` ([`src/agents/web/`](src/agents/web/)) con mascota personalizada, selector de modelos Gemini verificados y lenguaje limpio orientado a usuarios de negocio.
+
+### Evaluación y documentación final
+
+- **Notebook Databricks:** [`notebooks/E5-agentes/01_evaluacion_agente.py`](notebooks/E5-agentes/01_evaluacion_agente.py) evaluado sobre el benchmark de 10 casos ([`docs/e5/casos_agente.json`](docs/e5/casos_agente.json)).
+- **Resultados verificados (Local SQLite y Databricks `workspace.gold`):** **10/10 casos aprobados (100%)**, **100% Tool Routing Accuracy**, **100% Guardrail Accuracy**, **100% limpieza UX** y **42/42 pruebas automatizadas en verde**.
+- **Informe detallado:** arquitectura, comparativa local vs. Databricks y análisis de los 4 errores reales resueltos en [`agente.md`](agente.md).

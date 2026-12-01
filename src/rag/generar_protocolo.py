@@ -86,12 +86,13 @@ def generar_registros_protocolo() -> list[dict[str, Any]]:
             "seccion": "3. Versión 2.0 (Vigente) > 3.2 Matriz de Beneficios y Acciones de Retención por Plan",
             "texto_crudo": (
                 "### 3.2 Matriz de Beneficios y Acciones de Retención por Plan\n"
-                "- Plan Oro / Platino: Hasta 30% off en tarifa mensual por 3 a 6 meses; paquete de "
+                "Equivalencia alineada a los planes de la capa Gold (`Premium`, `Profesional`, `Básico`):\n"
+                "- Plan Premium (nivel Oro / Platino): Hasta 30% off en tarifa mensual por 3 a 6 meses; paquete de "
                 "hasta 20 avisos Súper Destacados por 60 días; ejecutivo de retención dedicado.\n"
-                "- Plan Plata: Hasta 20% off por 3 meses; paquete de hasta 10 avisos Destacados "
+                "- Plan Profesional (nivel Plata): Hasta 20% off por 3 meses; paquete de hasta 10 avisos Destacados "
                 "por 45 días; atención por equipo senior de retención.\n"
-                "- Plan Bronce: Hasta 10% off por 2 meses; paquete de 3 avisos Destacados por 30 días.\n"
-                "- Plan Básico / Estándar: Hasta 5% off por 1 mes; 1 aviso Destacado por 15 días."
+                "- Plan Básico (niveles Bronce / Estándar): Hasta 10% off por 2 meses; paquete de hasta 3 avisos "
+                "Destacados por 30 días (en cuentas de menor antigüedad: 5% por 1 mes y 1 aviso por 15 días)."
             ),
         },
         {

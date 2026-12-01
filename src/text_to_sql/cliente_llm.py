@@ -11,7 +11,9 @@ están ya presentes en el entorno del sistema.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -40,6 +42,28 @@ class RespuestaLLM:
     latencia_ms: int = 0
 
 
+@dataclass
+class LlamadaHerramienta:
+    """Invocación de función solicitada por el modelo (Function Calling)."""
+
+    nombre: str
+    argumentos: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RespuestaConHerramientas:
+    """Respuesta estructurada de un turno con Function Calling nativo."""
+
+    texto: str
+    llamadas: list[LlamadaHerramienta] = field(default_factory=list)
+    raw_parts: list[dict[str, Any]] = field(default_factory=list)
+    modelo: str = ""
+    proveedor: str = ""
+    tokens_entrada: int | None = None
+    tokens_salida: int | None = None
+    latencia_ms: int = 0
+
+
 def cargar_env_local(ruta_env: str | Path | None = None) -> dict[str, str]:
     """Lee un archivo .env simple (KEY=VALUE) e inyecta solo variables faltantes."""
     ruta = Path(ruta_env) if ruta_env is not None else RUTA_ENV_DEFECTO
@@ -60,6 +84,15 @@ def cargar_env_local(ruta_env: str | Path | None = None) -> dict[str, str]:
         if clave not in os.environ or not os.environ[clave]:
             os.environ[clave] = valor
     return cargadas
+
+
+def _json_default(obj: Any) -> Any:
+    """Serializa tipos de Spark/SQL (Decimal, date, datetime) a JSON válido."""
+    if isinstance(obj, Decimal):
+        return float(obj)
+    if isinstance(obj, (date, datetime)):
+        return obj.isoformat()
+    return str(obj)
 
 
 class ErrorClienteLLM(RuntimeError):
@@ -142,7 +175,7 @@ class ClienteLLM:
         *,
         reintentos_http: int = 3,
     ) -> dict[str, Any]:
-        cuerpo = json.dumps(payload).encode("utf-8")
+        cuerpo = json.dumps(payload, default=_json_default).encode("utf-8")
         ultimo_error: Exception | None = None
         for intento in range(reintentos_http + 1):
             req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
@@ -155,7 +188,8 @@ class ClienteLLM:
                     f"Error HTTP {exc.code} al llamar a {self.proveedor} ({self.modelo}): {detalle[:400]}"
                 )
                 if exc.code in {429, 500, 502, 503, 504} and intento < reintentos_http:
-                    time.sleep(2**intento)
+                    espera = (15 * (intento + 1)) if exc.code == 429 else (2**intento)
+                    time.sleep(espera)
                     continue
                 raise ultimo_error from exc
             except (urllib.error.URLError, TimeoutError) as exc:
@@ -248,4 +282,67 @@ class ClienteLLM:
             proveedor=self.proveedor,
             tokens_entrada=uso.get("prompt_tokens"),
             tokens_salida=uso.get("completion_tokens"),
+        )
+
+    def generar_con_herramientas(
+        self,
+        contents: list[dict[str, Any]],
+        *,
+        herramientas: list[dict[str, Any]],
+        prompt_sistema: str | None = None,
+        temperatura: float = 0.1,
+        max_tokens: int = 1400,
+    ) -> RespuestaConHerramientas:
+        """Invoca Function Calling nativo sobre Gemini API preservando las partes crudas."""
+        if self.proveedor != "gemini":
+            raise ErrorClienteLLM(
+                "generar_con_herramientas requiere LLM_PROVIDER=gemini en esta implementación."
+            )
+
+        inicio = time.perf_counter()
+        modelo_url = urllib.parse.quote(self.modelo, safe="")
+        url = f"{self.base_url}/{modelo_url}:generateContent?key={urllib.parse.quote(self.api_key, safe='')}"
+
+        payload: dict[str, Any] = {
+            "contents": contents,
+            "tools": [{"functionDeclarations": herramientas}],
+            "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+            "generationConfig": {
+                "temperature": temperatura,
+                "maxOutputTokens": max_tokens,
+            },
+        }
+        if prompt_sistema:
+            payload["systemInstruction"] = {"parts": [{"text": prompt_sistema}]}
+
+        data = self._post_json(url, payload, headers={"Content-Type": "application/json"})
+
+        candidatos = data.get("candidates") or []
+        if not candidatos:
+            bloqueo = data.get("promptFeedback", {})
+            raise ErrorClienteLLM(f"Gemini no devolvió candidatos en Function Calling: {bloqueo}")
+
+        partes = candidatos[0].get("content", {}).get("parts") or []
+        textos: list[str] = []
+        llamadas: list[LlamadaHerramienta] = []
+        for parte in partes:
+            if "text" in parte and parte["text"]:
+                textos.append(str(parte["text"]))
+            if "functionCall" in parte and isinstance(parte["functionCall"], dict):
+                fc = parte["functionCall"]
+                nombre = str(fc.get("name") or "").strip()
+                args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
+                if nombre:
+                    llamadas.append(LlamadaHerramienta(nombre=nombre, argumentos=args))
+
+        uso = data.get("usageMetadata") or {}
+        return RespuestaConHerramientas(
+            texto="".join(textos).strip(),
+            llamadas=llamadas,
+            raw_parts=partes,
+            modelo=self.modelo,
+            proveedor=self.proveedor,
+            tokens_entrada=uso.get("promptTokenCount"),
+            tokens_salida=uso.get("candidatesTokenCount"),
+            latencia_ms=int((time.perf_counter() - inicio) * 1000),
         )
