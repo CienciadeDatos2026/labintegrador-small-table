@@ -177,7 +177,8 @@ class ClienteLLM:
                     f"Error HTTP {exc.code} al llamar a {self.proveedor} ({self.modelo}): {detalle[:400]}"
                 )
                 if exc.code in {429, 500, 502, 503, 504} and intento < reintentos_http:
-                    time.sleep(2**intento)
+                    espera = (15 * (intento + 1)) if exc.code == 429 else (2**intento)
+                    time.sleep(espera)
                     continue
                 raise ultimo_error from exc
             except (urllib.error.URLError, TimeoutError) as exc:
