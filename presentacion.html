@@ -100,6 +100,44 @@ a { color: inherit; text-underline-offset: .2em; }
 .cover .label { margin-bottom: 1rem; }
 .cover .lead { max-width: 36ch; margin-top: 1.4rem; }
 .cover-meta { margin-top: 1.2rem; color: var(--muted); font-size: .78em; }
+.cover-team {
+  margin-top: 1.35rem;
+  padding-top: .95rem;
+  border-top: 1px solid var(--line);
+}
+.cover-team .team-label {
+  color: var(--teal);
+  font: 700 .72em/1.3 var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: .5rem;
+}
+.cover-team ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem 1.4rem;
+  font-size: .82em;
+  color: var(--ink);
+}
+.arch-figure {
+  margin: 0;
+  padding: clamp(.6rem, 1.4vw, 1rem);
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: grid;
+  justify-items: center;
+}
+.arch-figure img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 54svh;
+  object-fit: contain;
+}
 .map {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -399,6 +437,15 @@ a { color: inherit; text-underline-offset: .2em; }
       <h1 id="titulo">Reclamos urgentes <span>de inmobiliarias</span></h1>
       <p class="lead">¿A quién debería llamar primero Cuentas y Retención?</p>
       <p class="cover-meta">Alcance nacional · Presentación de cierre · 1 de diciembre de 2026</p>
+      <div class="cover-team" aria-label="Integrantes del equipo Small-Table">
+        <p class="team-label">Equipo Small-Table · Integrantes</p>
+        <ul>
+          <li>Gomez, Marcelo Edgardo</li>
+          <li>Martinez, Agostina Denise</li>
+          <li>Nuñez, Ian Lautaro</li>
+          <li>Tourn, Miguel Agustin</li>
+        </ul>
+      </div>
     </div>
     <nav class="map" aria-label="Mapa de entregas">
       <a class="from" href="#problema"><small>Entrega 0</small><strong>Definir la decisión</strong></a>
@@ -407,7 +454,7 @@ a { color: inherit; text-underline-offset: .2em; }
       <a class="ask" href="#sql"><small>Entrega 4 · Desde Gold</small><strong>Text-to-SQL</strong></a>
       <a class="enrich" href="#texto"><small>Entrega 3</small><strong>Ranking con texto</strong></a>
       <a class="search" href="#rag"><small>Entrega 4 · Desde Gold</small><strong>RAG</strong></a>
-      <a class="pending" href="#cierre"><small>Entrega 5</small><strong>Agente pendiente</strong></a>
+      <a class="pending" href="#cierre"><small>Entrega 5</small><strong>Agente Copiloto de Retención</strong></a>
     </nav>
   </section>
 
@@ -571,24 +618,10 @@ a { color: inherit; text-underline-offset: .2em; }
       <p class="label">Entrega 5 · Arquitectura</p>
       <h2 id="t7">Del chat a una respuesta auditable</h2>
     </header>
-    <ol class="e45-flow" aria-label="Flujo de un turno del agente">
-      <li><strong>Chat o notebook</strong><span>El ejecutivo hace un pedido en lenguaje natural</span></li>
-      <li><strong>Control previo</strong><span>Bloqueo de envíos y cambios en el CRM</span></li>
-      <li><strong>Gemini</strong><span>Function Calling, memoria de 10 turnos y hasta 6 pasos por turno</span></li>
-      <li><strong>Respuesta</strong><span>Resumen en lenguaje de negocio y guion si el ejecutivo lo pide</span></li>
-    </ol>
-    <div class="two-col">
-      <div class="rule stack">
-        <h3>Cinco herramientas autorizadas</h3>
-        <p><strong>Funciones fijas.</strong> Generar la agenda y obtener la ficha de una cuenta.</p>
-        <p><strong>Consultas de E4.</strong> Consultar Gold con SQL, buscar reclamos con RAG y consultar el protocolo vigente.</p>
-      </div>
-      <div class="rule stack">
-        <h3>Datos y trazabilidad</h3>
-        <p>El mismo núcleo usa SQLite en local o Spark sobre Gold en Databricks.</p>
-        <p>La traza interna registra herramientas, argumentos, citas, latencia y tokens.</p>
-      </div>
-    </div>
+    <figure class="arch-figure">
+      <img src="docs/e5/arquitectura_agente.png" alt="Arquitectura del Agente Copiloto de Retención: Usuario, Guardrail previo, Orquestador ReAct, Gemini Function Calling, 5 herramientas, Memoria y Capa de Datos Gold Dual" />
+    </figure>
+    <p class="small">Mismo núcleo en <strong>Databricks Spark</strong> o <strong>SQLite local</strong>. La traza interna registra herramientas, argumentos, citas, latencia y tokens, mientras el chat muestra solo lenguaje de negocio limpio.</p>
     <footer class="refs"><a href="src/agents/agente.py">Orquestación y memoria</a><a href="notebooks/E5-agentes/README.md">Chat y notebook</a></footer>
   </section>
 
